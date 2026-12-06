@@ -65,7 +65,6 @@ public class AdjustFlightStatusTests : BaseFunctionalTest
         var ct = TestContext.Current.CancellationToken;
         var flight = await ScheduleFlightAsync();
         var start = TimeHelpers.MinutesFromNowRoundedUp(_clock, -60);
-
         FlightMilestone[] milestones =
         [
             FlightMilestone.OffBlock,
@@ -73,34 +72,16 @@ public class AdjustFlightStatusTests : BaseFunctionalTest
         FlightMilestone.Landing,
         FlightMilestone.OnBlock
         ];
-
         for (var i = 0; i < milestones.Length; i++)
         {
-            using var response = await RecordMilestoneAsync(
-                flight.Id,
-                milestones[i],
-                start + Duration.FromMinutes(i * 10),
-                ct);
-
+            using var response = await RecordMilestoneAsync(flight.Id, milestones[i], start + Duration.FromMinutes(i * 10), ct);
             response.EnsureSuccessStatusCode();
         }
-
         var arrivedFlight = await LoadFlightAsync(flight.Id, ct);
         arrivedFlight.Status.Should().Be(FlightStatus.Arrived);
-
         var request = new AdjustFlightStatusDto("Delayed");
-
-        using var invalidResponse = await HttpClient.PatchAsJsonAsync(
-            $"flights/{flight.Id}/status",
-            request,
-            ct);
-
-        invalidResponse.StatusCode.Should().Be(HttpStatusCode.Conflict);
-
-        await GetProblemDetailsFromResponseAndAssert(
-            invalidResponse,
-            "Cannot transition flight from Arrived to Delayed.");
-
+        using var invalidResponse = await HttpClient.PatchAsJsonAsync($"flights/{flight.Id}/status", request, ct);
+        await GetProblemDetailsFromResponseAndAssert(invalidResponse, HttpStatusCode.Conflict, "Cannot transition flight from Arrived to Delayed.");
         var unchangedFlight = await LoadFlightAsync(flight.Id, ct);
         unchangedFlight.Status.Should().Be(FlightStatus.Arrived);
     }
