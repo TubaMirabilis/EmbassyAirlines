@@ -62,7 +62,9 @@ public sealed class FlightConcurrencyFunctionalTests : BaseFunctionalTest<Concur
                             .ContainSingle()
                             .Which
                             .Should()
-                            .Match<FlightPricingAdjustedEvent>(e => e.EconomyPrice == competingPricing.EconomyPrice && e.BusinessPrice == competingPricing.BusinessPrice);
+                            .Match<FlightPricingAdjustedEvent>(e =>
+                                e.EconomyPrice == competingPricing.EconomyPrice &&
+                                e.BusinessPrice == competingPricing.BusinessPrice);
     }
 
     private async Task<FlightDto> ScheduleFlightAsync(CancellationToken ct)

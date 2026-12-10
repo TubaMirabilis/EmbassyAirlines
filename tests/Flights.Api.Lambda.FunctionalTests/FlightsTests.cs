@@ -65,7 +65,8 @@ public class FlightsTests : BaseFunctionalTest<FunctionalTestWebAppFactory>
         var id = Guid.NewGuid();
         var request = CreateValidScheduleRequest(aircraftId: id);
         var response = await HttpClient.PostAsJsonAsync("flights", request, TestContext.Current.CancellationToken);
-        await AssertProblemDetailsAsync(response, HttpStatusCode.NotFound, $"Aircraft with ID {id} not found", TestContext.Current.CancellationToken);
+        var expected = $"Aircraft with ID {id} not found";
+        await AssertProblemDetailsAsync(response, HttpStatusCode.NotFound, expected, TestContext.Current.CancellationToken);
     }
 
     [Fact]
