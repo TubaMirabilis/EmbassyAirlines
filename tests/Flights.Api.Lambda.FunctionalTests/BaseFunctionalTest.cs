@@ -3,7 +3,9 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using AwesomeAssertions;
 using Flights.Core.Models;
+using Flights.Infrastructure.Database;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using NodaTime;
 using Shared.Contracts;
@@ -109,4 +111,12 @@ public abstract class BaseFunctionalTest<TFactory> : IClassFixture<TFactory> whe
         return await DeserializeAsync<FlightDto>(response, ct);
     }
     protected Task<FlightDto> ScheduleFlightAsync(CancellationToken ct) => ScheduleFlightAsync(CreateValidScheduleRequest(), ct);
+    protected async Task<Flight> LoadFlightAsync(Guid flightId, CancellationToken ct)
+    {
+        using var scope = Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        return await db.Flights
+                       .AsNoTracking()
+                       .SingleAsync(f => f.Id == flightId, ct);
+    }
 }

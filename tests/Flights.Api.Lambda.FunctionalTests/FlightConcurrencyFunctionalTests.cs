@@ -29,13 +29,11 @@ public sealed class FlightConcurrencyFunctionalTests : BaseFunctionalTest<Concur
                .Arm(flight.Id, (flightId, token) => AdjustPricingOutOfBandAsync(flightId, competingPricing, token));
         var response = await HttpClient.PatchAsJsonAsync($"flights/{flight.Id}/pricing", new AdjustFlightPricingDto(500, 5000), ct);
         await AssertProblemDetailsAsync(response, HttpStatusCode.Conflict, ConcurrencyConflictDetail, ct);
-        using var scope = Factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var persisted = await db.Flights
-                                .AsNoTracking()
-                                .SingleAsync(f => f.Id == flight.Id, ct);
+        var persisted = await LoadFlightAsync(flight.Id, ct);
         persisted.EconomyPrice.Amount.Should().Be(competingPricing.EconomyPrice);
         persisted.BusinessPrice.Amount.Should().Be(competingPricing.BusinessPrice);
+        using var scope = Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var pricingEventContents = await db.Set<OutboxMessage>()
                                            .AsNoTracking()
                                            .Where(m => m.Name == nameof(FlightPricingAdjustedEvent))

@@ -2,9 +2,6 @@ using System.Net;
 using System.Net.Http.Json;
 using AwesomeAssertions;
 using Flights.Core.Models;
-using Flights.Infrastructure.Database;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 using NodaTime;
 using Shared.Contracts;
 
@@ -200,15 +197,6 @@ public sealed class FlightMilestoneTests : BaseFunctionalTest<FunctionalTestWebA
         FlightMilestone.OnBlock => flight.OnBlockAt,
         _ => throw new ArgumentOutOfRangeException(nameof(milestone))
     };
-
-    private async Task<Flight> LoadFlightAsync(Guid flightId, CancellationToken ct)
-    {
-        using var scope = Factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        return await db.Flights
-                       .AsNoTracking()
-                       .SingleAsync(f => f.Id == flightId, ct);
-    }
     private async Task<Guid> ScheduleFlightAndGetIdAsync(CancellationToken ct)
     {
         var request = CreateValidScheduleRequest(flightNumberIata: "EB2", flightNumberIcao: "EBY2");

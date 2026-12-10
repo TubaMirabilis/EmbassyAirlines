@@ -2,9 +2,6 @@ using System.Net;
 using System.Net.Http.Json;
 using AwesomeAssertions;
 using Flights.Core.Models;
-using Flights.Infrastructure.Database;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 using NodaTime;
 using Shared.Contracts;
 
@@ -63,13 +60,5 @@ public class AdjustFlightStatusTests : BaseFunctionalTest<FunctionalTestWebAppFa
     {
         var request = new RecordFlightMilestoneDto(milestone.ToString(), occurredAt.ToDateTimeOffset());
         return await HttpClient.PatchAsJsonAsync($"flights/{flightId}/milestones", request, ct);
-    }
-    private async Task<Flight> LoadFlightAsync(Guid flightId, CancellationToken ct)
-    {
-        using var scope = Factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        return await db.Flights
-                       .AsNoTracking()
-                       .SingleAsync(f => f.Id == flightId, ct);
     }
 }
