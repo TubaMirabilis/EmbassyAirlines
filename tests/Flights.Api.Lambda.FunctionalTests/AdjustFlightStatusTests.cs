@@ -13,23 +13,8 @@ namespace Flights.Api.Lambda.FunctionalTests;
 
 public class AdjustFlightStatusTests : BaseFunctionalTest<FunctionalTestWebAppFactory>
 {
-    private readonly Airport _incheon;
-    private readonly Airport _schiphol;
-    private readonly Aircraft _aircraft1;
-    private readonly IClock _clock;
-    private static readonly DateTimeZone _incheonTimeZone = DateTimeZoneProviders.Tzdb["Asia/Seoul"];
-    private static readonly DateTimeZone _schipholTimeZone = DateTimeZoneProviders.Tzdb["Europe/Amsterdam"];
-    private static readonly Duration _flightDuration = Duration.FromHours(10) + Duration.FromMinutes(30);
     public AdjustFlightStatusTests(FunctionalTestWebAppFactory factory) : base(factory)
     {
-        ArgumentNullException.ThrowIfNull(factory.IncheonAirport);
-        ArgumentNullException.ThrowIfNull(factory.SchipholAirport);
-        ArgumentNullException.ThrowIfNull(factory.Aircraft1);
-        ArgumentNullException.ThrowIfNull(factory.Aircraft2);
-        _incheon = factory.IncheonAirport;
-        _schiphol = factory.SchipholAirport;
-        _aircraft1 = factory.Aircraft1;
-        _clock = factory.Services.GetRequiredService<IClock>();
     }
 
     [Fact]
@@ -54,7 +39,7 @@ public class AdjustFlightStatusTests : BaseFunctionalTest<FunctionalTestWebAppFa
     {
         var ct = TestContext.Current.CancellationToken;
         var flight = await ScheduleFlightAsync(ct);
-        var start = TimeHelpers.MinutesFromNowRoundedUp(_clock, -60);
+        var start = TimeHelpers.MinutesFromNowRoundedUp(Clock, -60);
         FlightMilestone[] milestones =
         [
             FlightMilestone.OffBlock,
@@ -77,14 +62,14 @@ public class AdjustFlightStatusTests : BaseFunctionalTest<FunctionalTestWebAppFa
     }
     private async Task<FlightDto> ScheduleFlightAsync(CancellationToken ct)
     {
-        var departureInstant = TimeHelpers.MinutesFromNowRoundedUp(_clock, 30);
-        var arrivalInstant = departureInstant + _flightDuration;
-        var departureZoned = departureInstant.InZone(_incheonTimeZone);
-        var arrivalZoned = arrivalInstant.InZone(_schipholTimeZone);
+        var departureInstant = TimeHelpers.MinutesFromNowRoundedUp(Clock, 30);
+        var arrivalInstant = departureInstant + FlightDuration;
+        var departureZoned = departureInstant.InZone(IncheonTimeZone);
+        var arrivalZoned = arrivalInstant.InZone(SchipholTimeZone);
         var request = CreateValidScheduleRequest(
             departureLocalTime: departureZoned.ToDateTimeUnspecified(),
             arrivalLocalTime: arrivalZoned.ToDateTimeUnspecified());
-        var duration = _flightDuration.ToTimeSpan();
+        var duration = FlightDuration.ToTimeSpan();
         var response = await HttpClient.PostAsJsonAsync("flights", request, ct);
         if (!response.IsSuccessStatusCode)
         {
@@ -96,24 +81,24 @@ public class AdjustFlightStatusTests : BaseFunctionalTest<FunctionalTestWebAppFa
             x.FlightNumberIata == request.FlightNumberIata &&
             x.FlightNumberIcao == request.FlightNumberIcao &&
             x.DepartureAirportId == request.DepartureAirportId &&
-            x.DepartureAirportIataCode == _incheon.IataCode &&
-            x.DepartureAirportIcaoCode == _incheon.IcaoCode &&
-            x.DepartureAirportName == _incheon.Name &&
-            x.DepartureAirportTimeZoneId == _incheon.TimeZoneId &&
+            x.DepartureAirportIataCode == Incheon.IataCode &&
+            x.DepartureAirportIcaoCode == Incheon.IcaoCode &&
+            x.DepartureAirportName == Incheon.Name &&
+            x.DepartureAirportTimeZoneId == Incheon.TimeZoneId &&
             x.ArrivalAirportId == request.ArrivalAirportId &&
-            x.ArrivalAirportIataCode == _schiphol.IataCode &&
-            x.ArrivalAirportIcaoCode == _schiphol.IcaoCode &&
-            x.ArrivalAirportName == _schiphol.Name &&
-            x.ArrivalAirportTimeZoneId == _schiphol.TimeZoneId &&
+            x.ArrivalAirportIataCode == Schiphol.IataCode &&
+            x.ArrivalAirportIcaoCode == Schiphol.IcaoCode &&
+            x.ArrivalAirportName == Schiphol.Name &&
+            x.ArrivalAirportTimeZoneId == Schiphol.TimeZoneId &&
             x.DepartureTime == departureZoned.ToDateTimeOffset() &&
             x.ArrivalTime == arrivalZoned.ToDateTimeOffset() &&
             x.Duration == duration &&
             x.EconomyPrice == request.EconomyPrice &&
             x.BusinessPrice == request.BusinessPrice &&
             x.AircraftId == request.AircraftId &&
-            x.AircraftEquipmentCode == _aircraft1.EquipmentCode &&
+            x.AircraftEquipmentCode == Aircraft1.EquipmentCode &&
             x.Status == "Scheduled" &&
-            x.AircraftTailNumber == _aircraft1.TailNumber);
+            x.AircraftTailNumber == Aircraft1.TailNumber);
         return flight;
     }
     private ScheduleFlightDto CreateValidScheduleRequest(
@@ -124,18 +109,17 @@ public class AdjustFlightStatusTests : BaseFunctionalTest<FunctionalTestWebAppFa
         DateTime? arrivalLocalTime = null,
         string schedulingAmbiguityPolicy = "ThrowWhenAmbiguous")
     {
-        var flightDuration = Duration.FromHours(10) + Duration.FromMinutes(30);
-        var departureInstant = TimeHelpers.MinutesFromNowRoundedUp(_clock, 30);
-        var arrivalInstant = departureInstant + flightDuration;
+        var departureInstant = TimeHelpers.MinutesFromNowRoundedUp(Clock, 30);
+        var arrivalInstant = departureInstant + FlightDuration;
         return new ScheduleFlightDto
         {
-            AircraftId = aircraftId ?? _aircraft1.Id,
+            AircraftId = aircraftId ?? Aircraft1.Id,
             FlightNumberIata = "EB1",
             FlightNumberIcao = "EBY1",
-            DepartureAirportId = departureAirportId ?? _incheon.Id,
-            DepartureLocalTime = departureLocalTime ?? departureInstant.InZone(_incheonTimeZone).ToDateTimeUnspecified(),
-            ArrivalAirportId = arrivalAirportId ?? _schiphol.Id,
-            ArrivalLocalTime = arrivalLocalTime ?? arrivalInstant.InZone(_schipholTimeZone).ToDateTimeUnspecified(),
+            DepartureAirportId = departureAirportId ?? Incheon.Id,
+            DepartureLocalTime = departureLocalTime ?? departureInstant.InZone(IncheonTimeZone).ToDateTimeUnspecified(),
+            ArrivalAirportId = arrivalAirportId ?? Schiphol.Id,
+            ArrivalLocalTime = arrivalLocalTime ?? arrivalInstant.InZone(SchipholTimeZone).ToDateTimeUnspecified(),
             EconomyPrice = 400,
             BusinessPrice = 4000,
             SchedulingAmbiguityPolicy = schedulingAmbiguityPolicy,

@@ -12,23 +12,8 @@ namespace Flights.Api.Lambda.FunctionalTests;
 
 public sealed class FlightMilestoneTests : BaseFunctionalTest<FunctionalTestWebAppFactory>
 {
-    private static readonly DateTimeZone _incheonTimeZone = DateTimeZoneProviders.Tzdb["Asia/Seoul"];
-    private static readonly DateTimeZone _schipholTimeZone = DateTimeZoneProviders.Tzdb["Europe/Amsterdam"];
-    private static readonly Duration _flightDuration = Duration.FromHours(10) + Duration.FromMinutes(30);
-    private readonly Airport _incheon;
-    private readonly Airport _schiphol;
-    private readonly Aircraft _aircraft;
-    private readonly IClock _clock;
-
     public FlightMilestoneTests(FunctionalTestWebAppFactory factory) : base(factory)
     {
-        ArgumentNullException.ThrowIfNull(factory.IncheonAirport);
-        ArgumentNullException.ThrowIfNull(factory.SchipholAirport);
-        ArgumentNullException.ThrowIfNull(factory.Aircraft1);
-        _incheon = factory.IncheonAirport;
-        _schiphol = factory.SchipholAirport;
-        _aircraft = factory.Aircraft1;
-        _clock = factory.Services.GetRequiredService<IClock>();
     }
 
     [Theory]
@@ -40,7 +25,7 @@ public sealed class FlightMilestoneTests : BaseFunctionalTest<FunctionalTestWebA
         var ct = TestContext.Current.CancellationToken;
         var expected = $"Cannot record {milestone} for a flight with status Scheduled. The flight must be EnRoute.";
         var flightId = await ScheduleFlightAsync(ct);
-        var occurredAt = TimeHelpers.MinutesFromNowRoundedUp(_clock, -60);
+        var occurredAt = TimeHelpers.MinutesFromNowRoundedUp(Clock, -60);
         using var response = await RecordMilestoneAsync(flightId, milestone, occurredAt, ct);
         await AssertProblemDetailsAsync(response, HttpStatusCode.BadRequest, expected, ct);
     }
@@ -52,7 +37,7 @@ public sealed class FlightMilestoneTests : BaseFunctionalTest<FunctionalTestWebA
     {
         var ct = TestContext.Current.CancellationToken;
         var flightId = await ScheduleFlightAsync(ct);
-        var start = TimeHelpers.MinutesFromNowRoundedUp(_clock, -60);
+        var start = TimeHelpers.MinutesFromNowRoundedUp(Clock, -60);
         using (var offBlock = await RecordMilestoneAsync(flightId, FlightMilestone.OffBlock, start, ct))
         {
             offBlock.EnsureSuccessStatusCode();
@@ -80,7 +65,7 @@ public sealed class FlightMilestoneTests : BaseFunctionalTest<FunctionalTestWebA
     {
         var ct = TestContext.Current.CancellationToken;
         var flightId = await ScheduleFlightAsync(ct);
-        var start = TimeHelpers.MinutesFromNowRoundedUp(_clock, -60);
+        var start = TimeHelpers.MinutesFromNowRoundedUp(Clock, -60);
         FlightMilestone[] prerequisites = milestone switch
         {
             FlightMilestone.Takeoff => [FlightMilestone.OffBlock],
@@ -109,7 +94,7 @@ public sealed class FlightMilestoneTests : BaseFunctionalTest<FunctionalTestWebA
 
         // Every milestone happened before the flight was even scheduled. Whole-minute
         // instants round-trip through PostgreSQL's microsecond precision unchanged.
-        var offBlockAt = TimeHelpers.MinutesFromNowRoundedUp(_clock, -60);
+        var offBlockAt = TimeHelpers.MinutesFromNowRoundedUp(Clock, -60);
         (FlightMilestone Milestone, Instant OccurredAt)[] milestones =
         [
             (FlightMilestone.OffBlock, offBlockAt),
@@ -120,7 +105,7 @@ public sealed class FlightMilestoneTests : BaseFunctionalTest<FunctionalTestWebA
 
         foreach (var (milestone, occurredAt) in milestones)
         {
-            var requestedAt = _clock.GetCurrentInstant();
+            var requestedAt = Clock.GetCurrentInstant();
             var request = new RecordFlightMilestoneDto(milestone.ToString(), occurredAt.ToDateTimeOffset());
             var response = await HttpClient.PatchAsJsonAsync($"flights/{flightId}/milestones", request, ct);
             response.EnsureSuccessStatusCode();
@@ -143,7 +128,7 @@ public sealed class FlightMilestoneTests : BaseFunctionalTest<FunctionalTestWebA
     {
         var ct = TestContext.Current.CancellationToken;
         var flightId = await ScheduleFlightAsync(ct);
-        var occurredAt = TimeHelpers.MinutesFromNowRoundedUp(_clock, -60);
+        var occurredAt = TimeHelpers.MinutesFromNowRoundedUp(Clock, -60);
         using (var offBlock = await RecordMilestoneAsync(flightId, FlightMilestone.OffBlock, occurredAt, ct))
         {
             offBlock.EnsureSuccessStatusCode();
@@ -167,7 +152,7 @@ public sealed class FlightMilestoneTests : BaseFunctionalTest<FunctionalTestWebA
     {
         var ct = TestContext.Current.CancellationToken;
         var flightId = await ScheduleFlightAsync(ct);
-        var occurredAt = TimeHelpers.MinutesFromNowRoundedUp(_clock, -60);
+        var occurredAt = TimeHelpers.MinutesFromNowRoundedUp(Clock, -60);
         using (var first = await RecordMilestoneAsync(flightId, FlightMilestone.OffBlock, occurredAt, ct))
         {
             first.EnsureSuccessStatusCode();
@@ -185,7 +170,7 @@ public sealed class FlightMilestoneTests : BaseFunctionalTest<FunctionalTestWebA
     {
         var ct = TestContext.Current.CancellationToken;
         var flightId = await ScheduleFlightAsync(ct);
-        var start = TimeHelpers.MinutesFromNowRoundedUp(_clock, -60);
+        var start = TimeHelpers.MinutesFromNowRoundedUp(Clock, -60);
         FlightMilestone[] milestones =
         [
             FlightMilestone.OffBlock,
@@ -227,17 +212,17 @@ public sealed class FlightMilestoneTests : BaseFunctionalTest<FunctionalTestWebA
 
     private async Task<Guid> ScheduleFlightAsync(CancellationToken ct)
     {
-        var departureInstant = TimeHelpers.MinutesFromNowRoundedUp(_clock, 30);
-        var arrivalInstant = departureInstant + _flightDuration;
+        var departureInstant = TimeHelpers.MinutesFromNowRoundedUp(Clock, 30);
+        var arrivalInstant = departureInstant + FlightDuration;
         var request = new ScheduleFlightDto
         {
-            AircraftId = _aircraft.Id,
+            AircraftId = Aircraft1.Id,
             FlightNumberIata = "EB2",
             FlightNumberIcao = "EBY2",
-            DepartureAirportId = _incheon.Id,
-            DepartureLocalTime = departureInstant.InZone(_incheonTimeZone).ToDateTimeUnspecified(),
-            ArrivalAirportId = _schiphol.Id,
-            ArrivalLocalTime = arrivalInstant.InZone(_schipholTimeZone).ToDateTimeUnspecified(),
+            DepartureAirportId = Incheon.Id,
+            DepartureLocalTime = departureInstant.InZone(IncheonTimeZone).ToDateTimeUnspecified(),
+            ArrivalAirportId = Schiphol.Id,
+            ArrivalLocalTime = arrivalInstant.InZone(SchipholTimeZone).ToDateTimeUnspecified(),
             EconomyPrice = 400,
             BusinessPrice = 4000,
             SchedulingAmbiguityPolicy = "ThrowWhenAmbiguous",

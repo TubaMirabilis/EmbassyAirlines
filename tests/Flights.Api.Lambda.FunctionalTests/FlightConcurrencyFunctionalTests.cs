@@ -6,7 +6,6 @@ using Flights.Core.Models;
 using Flights.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using NodaTime;
 using Shared.Contracts;
 using Shared.TransactionalOutbox;
 
@@ -15,22 +14,8 @@ namespace Flights.Api.Lambda.FunctionalTests;
 public sealed class FlightConcurrencyFunctionalTests : BaseFunctionalTest<ConcurrencyFunctionalTestWebAppFactory>
 {
     private const string ConcurrencyConflictDetail = "The resource has changed or is no longer available. Refresh its state before retrying the operation.";
-    private static readonly DateTimeZone _incheonTimeZone = DateTimeZoneProviders.Tzdb["Asia/Seoul"];
-    private static readonly DateTimeZone _schipholTimeZone = DateTimeZoneProviders.Tzdb["Europe/Amsterdam"];
-    private static readonly Duration _flightDuration = Duration.FromHours(10) + Duration.FromMinutes(30);
-    private readonly Airport _incheon;
-    private readonly Airport _schiphol;
-    private readonly Aircraft _aircraft;
-    private readonly IClock _clock;
     public FlightConcurrencyFunctionalTests(ConcurrencyFunctionalTestWebAppFactory factory) : base(factory)
     {
-        ArgumentNullException.ThrowIfNull(factory.IncheonAirport);
-        ArgumentNullException.ThrowIfNull(factory.SchipholAirport);
-        ArgumentNullException.ThrowIfNull(factory.Aircraft1);
-        _incheon = factory.IncheonAirport;
-        _schiphol = factory.SchipholAirport;
-        _aircraft = factory.Aircraft1;
-        _clock = factory.Services.GetRequiredService<IClock>();
     }
 
     [Fact]
@@ -69,17 +54,17 @@ public sealed class FlightConcurrencyFunctionalTests : BaseFunctionalTest<Concur
 
     private async Task<FlightDto> ScheduleFlightAsync(CancellationToken ct)
     {
-        var departureInstant = TimeHelpers.MinutesFromNowRoundedUp(_clock, 30);
-        var arrivalInstant = departureInstant + _flightDuration;
+        var departureInstant = TimeHelpers.MinutesFromNowRoundedUp(Clock, 30);
+        var arrivalInstant = departureInstant + FlightDuration;
         var request = new ScheduleFlightDto
         {
-            AircraftId = _aircraft.Id,
+            AircraftId = Aircraft1.Id,
             FlightNumberIata = "EB1",
             FlightNumberIcao = "EBY1",
-            DepartureAirportId = _incheon.Id,
-            DepartureLocalTime = departureInstant.InZone(_incheonTimeZone).ToDateTimeUnspecified(),
-            ArrivalAirportId = _schiphol.Id,
-            ArrivalLocalTime = arrivalInstant.InZone(_schipholTimeZone).ToDateTimeUnspecified(),
+            DepartureAirportId = Incheon.Id,
+            DepartureLocalTime = departureInstant.InZone(IncheonTimeZone).ToDateTimeUnspecified(),
+            ArrivalAirportId = Schiphol.Id,
+            ArrivalLocalTime = arrivalInstant.InZone(SchipholTimeZone).ToDateTimeUnspecified(),
             EconomyPrice = 400,
             BusinessPrice = 4000,
             SchedulingAmbiguityPolicy = "ThrowWhenAmbiguous",
@@ -95,7 +80,7 @@ public sealed class FlightConcurrencyFunctionalTests : BaseFunctionalTest<Concur
         using var scope = Factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var flight = await db.Flights.SingleAsync(f => f.Id == flightId, ct);
-        flight.AdjustPricing(new Money(pricing.EconomyPrice), new Money(pricing.BusinessPrice), _clock.GetCurrentInstant());
+        flight.AdjustPricing(new Money(pricing.EconomyPrice), new Money(pricing.BusinessPrice), Clock.GetCurrentInstant());
         await db.SaveChangesAsync(ct);
     }
 }

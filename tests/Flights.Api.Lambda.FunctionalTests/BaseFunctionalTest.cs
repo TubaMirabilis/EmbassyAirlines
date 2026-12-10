@@ -2,7 +2,10 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using AwesomeAssertions;
+using Flights.Core.Models;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.DependencyInjection;
+using NodaTime;
 using Shared.HttpApiLambdaDefaults.Extensions;
 
 namespace Flights.Api.Lambda.FunctionalTests;
@@ -11,11 +14,28 @@ public abstract class BaseFunctionalTest<TFactory> : IClassFixture<TFactory> whe
 {
     protected BaseFunctionalTest(TFactory factory)
     {
+        ArgumentNullException.ThrowIfNull(factory.IncheonAirport);
+        ArgumentNullException.ThrowIfNull(factory.SchipholAirport);
+        ArgumentNullException.ThrowIfNull(factory.Aircraft1);
+        ArgumentNullException.ThrowIfNull(factory.Aircraft2);
         Factory = factory;
         HttpClient = factory.CreateClient();
+        Incheon = factory.IncheonAirport;
+        Schiphol = factory.SchipholAirport;
+        Aircraft1 = factory.Aircraft1;
+        Aircraft2 = factory.Aircraft2;
+        Clock = factory.Services.GetRequiredService<IClock>();
     }
+    protected Aircraft Aircraft1 { get; }
+    protected Aircraft Aircraft2 { get; }
+    protected IClock Clock { get; }
     protected TFactory Factory { get; }
+    protected static readonly Duration FlightDuration = Duration.FromHours(10) + Duration.FromMinutes(30);
     protected HttpClient HttpClient { get; }
+    protected Airport Incheon { get; }
+    protected static readonly DateTimeZone IncheonTimeZone = DateTimeZoneProviders.Tzdb["Asia/Seoul"];
+    protected Airport Schiphol { get; }
+    protected static readonly DateTimeZone SchipholTimeZone = DateTimeZoneProviders.Tzdb["Europe/Amsterdam"];
     protected static async Task AssertProblemDetailsAsync(HttpResponseMessage response,
                                                           HttpStatusCode expectedStatusCode,
                                                           string detail,
