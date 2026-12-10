@@ -43,7 +43,8 @@ public class FlightsTests : BaseFunctionalTest
             departureLocalTime: departure.InZone(_incheonTimeZone).ToDateTimeUnspecified(),
             arrivalLocalTime: arrival.InZone(_schipholTimeZone).ToDateTimeUnspecified());
         var response = await HttpClient.PostAsJsonAsync("flights", request, TestContext.Current.CancellationToken);
-        await GetProblemDetailsFromResponseAndAssert(response, HttpStatusCode.BadRequest, "Departure time cannot be in the past (Parameter 'args')");
+        var expected = "Departure time cannot be in the past (Parameter 'args')";
+        await AssertProblemDetailsAsync(response, HttpStatusCode.BadRequest, expected, TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -56,7 +57,7 @@ public class FlightsTests : BaseFunctionalTest
             departureLocalTime: soon.InZone(_incheonTimeZone).ToDateTimeUnspecified(),
             arrivalLocalTime: now.InZone(_schipholTimeZone).ToDateTimeUnspecified());
         var response = await HttpClient.PostAsJsonAsync("flights", request, TestContext.Current.CancellationToken);
-        await GetProblemDetailsFromResponseAndAssert(response, HttpStatusCode.BadRequest, expected);
+        await AssertProblemDetailsAsync(response, HttpStatusCode.BadRequest, expected, TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -65,7 +66,7 @@ public class FlightsTests : BaseFunctionalTest
         var id = Guid.NewGuid();
         var request = CreateValidScheduleRequest(aircraftId: id);
         var response = await HttpClient.PostAsJsonAsync("flights", request, TestContext.Current.CancellationToken);
-        await GetProblemDetailsFromResponseAndAssert(response, HttpStatusCode.NotFound, $"Aircraft with ID {id} not found");
+        await AssertProblemDetailsAsync(response, HttpStatusCode.NotFound, $"Aircraft with ID {id} not found", TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -74,7 +75,8 @@ public class FlightsTests : BaseFunctionalTest
         var id = Guid.NewGuid();
         var request = CreateValidScheduleRequest(departureAirportId: id);
         var response = await HttpClient.PostAsJsonAsync("flights", request, TestContext.Current.CancellationToken);
-        await GetProblemDetailsFromResponseAndAssert(response, HttpStatusCode.NotFound, $"Departure airport with ID {id} not found");
+        var expected = $"Departure airport with ID {id} not found";
+        await AssertProblemDetailsAsync(response, HttpStatusCode.NotFound, expected, TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -83,7 +85,8 @@ public class FlightsTests : BaseFunctionalTest
         var id = Guid.NewGuid();
         var request = CreateValidScheduleRequest(arrivalAirportId: id);
         var response = await HttpClient.PostAsJsonAsync("flights", request, TestContext.Current.CancellationToken);
-        await GetProblemDetailsFromResponseAndAssert(response, HttpStatusCode.NotFound, $"Arrival airport with ID {id} not found");
+        var expected = $"Arrival airport with ID {id} not found";
+        await AssertProblemDetailsAsync(response, HttpStatusCode.NotFound, expected, TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -91,7 +94,8 @@ public class FlightsTests : BaseFunctionalTest
     {
         var request = CreateValidScheduleRequest(schedulingAmbiguityPolicy: "None");
         var response = await HttpClient.PostAsJsonAsync("flights", request, TestContext.Current.CancellationToken);
-        await GetProblemDetailsFromResponseAndAssert(response, HttpStatusCode.BadRequest, "Invalid scheduling ambiguity policy: None");
+        var expected = "Invalid scheduling ambiguity policy: None";
+        await AssertProblemDetailsAsync(response, HttpStatusCode.BadRequest, expected, TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -100,7 +104,7 @@ public class FlightsTests : BaseFunctionalTest
         var id = Guid.NewGuid();
         var uri = new Uri($"flights/{id}", UriKind.Relative);
         var response = await HttpClient.GetAsync(uri, TestContext.Current.CancellationToken);
-        await GetProblemDetailsFromResponseAndAssert(response, HttpStatusCode.NotFound, $"Flight with ID {id} not found");
+        await AssertProblemDetailsAsync(response, HttpStatusCode.NotFound, $"Flight with ID {id} not found", TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -109,7 +113,7 @@ public class FlightsTests : BaseFunctionalTest
         var id = Guid.NewGuid();
         var dto = new AssignAircraftToFlightDto(Guid.NewGuid());
         var response = await HttpClient.PatchAsJsonAsync($"flights/{id}/aircraft", dto, TestContext.Current.CancellationToken);
-        await GetProblemDetailsFromResponseAndAssert(response, HttpStatusCode.NotFound, $"Flight with ID {id} not found");
+        await AssertProblemDetailsAsync(response, HttpStatusCode.NotFound, $"Flight with ID {id} not found", TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -118,7 +122,7 @@ public class FlightsTests : BaseFunctionalTest
         var id = Guid.NewGuid();
         var dto = new AdjustFlightPricingDto(500, 5000);
         var response = await HttpClient.PatchAsJsonAsync($"flights/{id}/pricing", dto, TestContext.Current.CancellationToken);
-        await GetProblemDetailsFromResponseAndAssert(response, HttpStatusCode.NotFound, $"Flight with ID {id} not found");
+        await AssertProblemDetailsAsync(response, HttpStatusCode.NotFound, $"Flight with ID {id} not found", TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -128,7 +132,7 @@ public class FlightsTests : BaseFunctionalTest
         var id = Guid.NewGuid();
         var dto = new AdjustFlightStatusDto("Asdf");
         var response = await HttpClient.PatchAsJsonAsync($"flights/{id}/status", dto, TestContext.Current.CancellationToken);
-        await GetProblemDetailsFromResponseAndAssert(response, HttpStatusCode.BadRequest, expected);
+        await AssertProblemDetailsAsync(response, HttpStatusCode.BadRequest, expected, TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -137,7 +141,7 @@ public class FlightsTests : BaseFunctionalTest
         var id = Guid.NewGuid();
         var dto = new AdjustFlightStatusDto("Cancelled");
         var response = await HttpClient.PatchAsJsonAsync($"flights/{id}/status", dto, TestContext.Current.CancellationToken);
-        await GetProblemDetailsFromResponseAndAssert(response, HttpStatusCode.NotFound, $"Flight with ID {id} not found");
+        await AssertProblemDetailsAsync(response, HttpStatusCode.NotFound, $"Flight with ID {id} not found", TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -146,7 +150,8 @@ public class FlightsTests : BaseFunctionalTest
         var id = Guid.NewGuid();
         var dto = new RescheduleFlightDto(DateTime.UtcNow.AddHours(1), DateTime.UtcNow.AddHours(2), "InvalidPolicy");
         var response = await HttpClient.PatchAsJsonAsync($"flights/{id}/schedule", dto, TestContext.Current.CancellationToken);
-        await GetProblemDetailsFromResponseAndAssert(response, HttpStatusCode.BadRequest, "Invalid scheduling ambiguity policy");
+        var expected = "Invalid scheduling ambiguity policy";
+        await AssertProblemDetailsAsync(response, HttpStatusCode.BadRequest, expected, TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -155,7 +160,7 @@ public class FlightsTests : BaseFunctionalTest
         var id = Guid.NewGuid();
         var dto = new RescheduleFlightDto(DateTime.UtcNow.AddHours(1), DateTime.UtcNow.AddHours(2), "ThrowWhenAmbiguous");
         var response = await HttpClient.PatchAsJsonAsync($"flights/{id}/schedule", dto, TestContext.Current.CancellationToken);
-        await GetProblemDetailsFromResponseAndAssert(response, HttpStatusCode.NotFound, $"Flight with ID {id} not found");
+        await AssertProblemDetailsAsync(response, HttpStatusCode.NotFound, $"Flight with ID {id} not found", TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -164,7 +169,7 @@ public class FlightsTests : BaseFunctionalTest
         var id = Guid.NewGuid();
         var dto = new RecordFlightMilestoneDto("OffBlock", DateTimeOffset.UtcNow);
         var response = await HttpClient.PatchAsJsonAsync($"flights/{id}/milestones", dto, TestContext.Current.CancellationToken);
-        await GetProblemDetailsFromResponseAndAssert(response, HttpStatusCode.NotFound, $"Flight with ID {id} not found");
+        await AssertProblemDetailsAsync(response, HttpStatusCode.NotFound, $"Flight with ID {id} not found", TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -174,7 +179,7 @@ public class FlightsTests : BaseFunctionalTest
         var dto = new RecordFlightMilestoneDto("OffBlock", DateTimeOffset.UtcNow.AddMinutes(15));
         var response = await HttpClient.PatchAsJsonAsync($"flights/{id}/milestones", dto, TestContext.Current.CancellationToken);
         var expected = "The request submitted a timestamp which violates the future tolerance limit.";
-        await GetProblemDetailsFromResponseAndAssert(response, HttpStatusCode.BadRequest, expected);
+        await AssertProblemDetailsAsync(response, HttpStatusCode.BadRequest, expected, TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -190,15 +195,16 @@ public class FlightsTests : BaseFunctionalTest
         flight = await AdjustPricingAsync(flight, new AdjustFlightPricingDto(500, 5000));
         var dto = new AdjustFlightPricingDto(-500, 5000);
         var response = await HttpClient.PatchAsJsonAsync($"flights/{flight.Id}/pricing", dto, TestContext.Current.CancellationToken);
-        var expected = "Value must be greater than or equal to zero. (Parameter 'amount')";
-        await GetProblemDetailsFromResponseAndAssert(response, HttpStatusCode.BadRequest, expected);
+        var pricingError = "Value must be greater than or equal to zero. (Parameter 'amount')";
+        await AssertProblemDetailsAsync(response, HttpStatusCode.BadRequest, pricingError, TestContext.Current.CancellationToken);
         var departureInstant = TimeHelpers.MinutesFromNowRoundedUp(_clock, 1).Minus(Duration.FromHours(1));
         var arrivalInstant = departureInstant + _flightDuration;
         var departureZoned = departureInstant.InZone(_incheonTimeZone);
         var arrivalZoned = arrivalInstant.InZone(_schipholTimeZone);
         var dto2 = new RescheduleFlightDto(departureZoned.ToDateTimeUnspecified(), arrivalZoned.ToDateTimeUnspecified(), "ThrowWhenAmbiguous");
         var response2 = await HttpClient.PatchAsJsonAsync($"flights/{flight.Id}/schedule", dto2, TestContext.Current.CancellationToken);
-        await GetProblemDetailsFromResponseAndAssert(response2, HttpStatusCode.BadRequest, "Departure time cannot be in the past (Parameter 'args')");
+        var scheduleError = "Departure time cannot be in the past (Parameter 'args')";
+        await AssertProblemDetailsAsync(response2, HttpStatusCode.BadRequest, scheduleError, TestContext.Current.CancellationToken);
         await RescheduleFlightAsync(flight);
         await RecordOffBlockMilestoneAsync(flight);
     }
@@ -222,10 +228,10 @@ public class FlightsTests : BaseFunctionalTest
         var response = await HttpClient.PostAsJsonAsync("flights", request, TestContext.Current.CancellationToken);
         if (!response.IsSuccessStatusCode)
         {
-            var problemDetails = await DeserializeAsync<ProblemDetails>(response);
+            var problemDetails = await DeserializeAsync<ProblemDetails>(response, TestContext.Current.CancellationToken);
             throw new HttpRequestException($"Scheduling flight failed with status code {response.StatusCode}: {problemDetails.Detail}");
         }
-        var flight = await DeserializeAsync<FlightDto>(response);
+        var flight = await DeserializeAsync<FlightDto>(response, TestContext.Current.CancellationToken);
         flight.Should().Match<FlightDto>(x =>
             x.FlightNumberIata == request.FlightNumberIata &&
             x.FlightNumberIcao == request.FlightNumberIcao &&
@@ -277,7 +283,7 @@ public class FlightsTests : BaseFunctionalTest
         var uri = new Uri($"flights/{flight.Id}", UriKind.Relative);
         var response = await HttpClient.GetAsync(uri, TestContext.Current.CancellationToken);
         response.EnsureSuccessStatusCode();
-        var fetchedFlight = await response.Content.ReadFromJsonAsync<FlightDto>(TestContext.Current.CancellationToken);
+        var fetchedFlight = await DeserializeAsync<FlightDto>(response, TestContext.Current.CancellationToken);
         fetchedFlight.Should().BeEquivalentTo(flight);
     }
 
@@ -289,7 +295,7 @@ public class FlightsTests : BaseFunctionalTest
             request,
             TestContext.Current.CancellationToken);
         response.EnsureSuccessStatusCode();
-        var updatedFlight = await DeserializeAsync<FlightDto>(response);
+        var updatedFlight = await DeserializeAsync<FlightDto>(response, TestContext.Current.CancellationToken);
         updatedFlight.AircraftId.Should().Be(aircraft.Id);
         return updatedFlight;
     }
@@ -301,7 +307,7 @@ public class FlightsTests : BaseFunctionalTest
             request,
             TestContext.Current.CancellationToken);
         response.EnsureSuccessStatusCode();
-        var updatedFlight = await DeserializeAsync<FlightDto>(response);
+        var updatedFlight = await DeserializeAsync<FlightDto>(response, TestContext.Current.CancellationToken);
         updatedFlight.Should().Match<FlightDto>(x =>
             x.AircraftId == flight.AircraftId &&
             x.Status == "Scheduled" &&
@@ -319,7 +325,7 @@ public class FlightsTests : BaseFunctionalTest
         var request = new RescheduleFlightDto(departureZoned.ToDateTimeUnspecified(), arrivalZoned.ToDateTimeUnspecified(), "ThrowWhenAmbiguous");
         var response = await HttpClient.PatchAsJsonAsync($"flights/{flight.Id}/schedule", request, TestContext.Current.CancellationToken);
         response.EnsureSuccessStatusCode();
-        var rescheduledFlight = await DeserializeAsync<FlightDto>(response);
+        var rescheduledFlight = await DeserializeAsync<FlightDto>(response, TestContext.Current.CancellationToken);
         rescheduledFlight.Should().Match<FlightDto>(x =>
             x.DepartureTime == departureZoned.ToDateTimeOffset() &&
             x.ArrivalTime == arrivalZoned.ToDateTimeOffset() &&
@@ -334,7 +340,7 @@ public class FlightsTests : BaseFunctionalTest
         var request = new RecordFlightMilestoneDto("OffBlock", DateTimeOffset.UtcNow);
         var response = await HttpClient.PatchAsJsonAsync($"flights/{flight.Id}/milestones", request, TestContext.Current.CancellationToken);
         response.EnsureSuccessStatusCode();
-        var enRouteFlight = await DeserializeAsync<FlightDto>(response);
+        var enRouteFlight = await DeserializeAsync<FlightDto>(response, TestContext.Current.CancellationToken);
         enRouteFlight.Status.Should().BeEquivalentTo("EnRoute");
     }
 
@@ -342,7 +348,7 @@ public class FlightsTests : BaseFunctionalTest
     {
         var response = await HttpClient.GetAsync(uri, TestContext.Current.CancellationToken);
         response.EnsureSuccessStatusCode();
-        return await response.Content.ReadFromJsonAsync<FlightListDto>(TestContext.Current.CancellationToken);
+        return await DeserializeAsync<FlightListDto>(response, TestContext.Current.CancellationToken);
     }
 
     private ScheduleFlightDto CreateValidScheduleRequest(
@@ -370,15 +376,5 @@ public class FlightsTests : BaseFunctionalTest
             SchedulingAmbiguityPolicy = schedulingAmbiguityPolicy,
             OperationType = "RevenuePassenger"
         };
-    }
-
-    private static async Task<T> DeserializeAsync<T>(HttpResponseMessage response)
-    {
-        var stream = await response.Content.ReadAsStreamAsync(TestContext.Current.CancellationToken);
-        var result = await JsonSerializer.DeserializeAsync<T>(
-            stream,
-            JsonSerializerOptions.Web,
-            TestContext.Current.CancellationToken);
-        return result ?? throw new JsonException();
     }
 }

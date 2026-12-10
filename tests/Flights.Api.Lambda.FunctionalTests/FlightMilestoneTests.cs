@@ -45,7 +45,7 @@ public sealed class FlightMilestoneTests : BaseFunctionalTest
         var flightId = await ScheduleFlightAsync(ct);
         var occurredAt = TimeHelpers.MinutesFromNowRoundedUp(_clock, -60);
         using var response = await RecordMilestoneAsync(flightId, milestone, occurredAt, ct);
-        await GetProblemDetailsFromResponseAndAssert(response, HttpStatusCode.BadRequest, expected);
+        await AssertProblemDetailsAsync(response, HttpStatusCode.BadRequest, expected, ct);
     }
 
     [Theory]
@@ -72,7 +72,7 @@ public sealed class FlightMilestoneTests : BaseFunctionalTest
             first.EnsureSuccessStatusCode();
         }
         using var duplicate = await RecordMilestoneAsync(flightId, milestone, occurredAt, ct);
-        await GetProblemDetailsFromResponseAndAssert(duplicate, HttpStatusCode.BadRequest, $"The {milestone} milestone has already been recorded.");
+        await AssertProblemDetailsAsync(duplicate, HttpStatusCode.BadRequest, $"The {milestone} milestone has already been recorded.", ct);
     }
 
     [Theory]
@@ -100,7 +100,7 @@ public sealed class FlightMilestoneTests : BaseFunctionalTest
         using var invalidResponse = await RecordMilestoneAsync(flightId, milestone, invalidTime, ct);
         var previousMilestone = prerequisites[^1];
         var expected = $"The {milestone} timestamp cannot be earlier than the {previousMilestone} timestamp. (Parameter 'occurredAt')";
-        await GetProblemDetailsFromResponseAndAssertDetailStartsWith(invalidResponse, HttpStatusCode.BadRequest, expected);
+        await AssertProblemDetailsWithDetailPrefixAsync(invalidResponse, HttpStatusCode.BadRequest, expected, ct);
     }
 
     [Fact]
@@ -159,7 +159,7 @@ public sealed class FlightMilestoneTests : BaseFunctionalTest
             _ => throw new ArgumentOutOfRangeException(nameof(milestone))
         };
         var expected = $"Cannot record {milestone} before the {missingMilestone} milestone.";
-        await GetProblemDetailsFromResponseAndAssert(response, HttpStatusCode.BadRequest, expected);
+        await AssertProblemDetailsAsync(response, HttpStatusCode.BadRequest, expected, ct);
         var flight = await LoadFlightAsync(flightId, ct);
         flight.Status.Should().Be(FlightStatus.EnRoute);
         GetMilestoneAt(flight, milestone).Should().BeNull();
@@ -177,7 +177,7 @@ public sealed class FlightMilestoneTests : BaseFunctionalTest
         }
         using var duplicate = await RecordMilestoneAsync(flightId, FlightMilestone.OffBlock, occurredAt + Duration.FromMinutes(10), ct);
         var expected = "Cannot record OffBlock for a flight with status EnRoute. The flight must be Scheduled or Delayed.";
-        await GetProblemDetailsFromResponseAndAssert(duplicate, HttpStatusCode.BadRequest, expected);
+        await AssertProblemDetailsAsync(duplicate, HttpStatusCode.BadRequest, expected, ct);
         var flight = await LoadFlightAsync(flightId, ct);
         flight.Status.Should().Be(FlightStatus.EnRoute);
         flight.OffBlockAt.Should().Be(occurredAt);
@@ -204,7 +204,7 @@ public sealed class FlightMilestoneTests : BaseFunctionalTest
         var originalOnBlockAt = start + Duration.FromMinutes(30);
         using var duplicate = await RecordMilestoneAsync(flightId, FlightMilestone.OnBlock, start + Duration.FromMinutes(40), ct);
         var expected = "Cannot record OnBlock for a flight with status Arrived. The flight must be EnRoute.";
-        await GetProblemDetailsFromResponseAndAssert(duplicate, HttpStatusCode.BadRequest, expected);
+        await AssertProblemDetailsAsync(duplicate, HttpStatusCode.BadRequest, expected, ct);
         var flight = await LoadFlightAsync(flightId, ct);
         flight.Status.Should().Be(FlightStatus.Arrived);
         flight.OnBlockAt.Should().Be(originalOnBlockAt);
@@ -248,7 +248,7 @@ public sealed class FlightMilestoneTests : BaseFunctionalTest
         };
         var response = await HttpClient.PostAsJsonAsync("flights", request, ct);
         response.EnsureSuccessStatusCode();
-        var flight = await response.Content.ReadFromJsonAsync<FlightDto>(ct);
+        var flight = await DeserializeAsync<FlightDto>(response, ct);
         return flight?.Id ?? throw new JsonException();
     }
 

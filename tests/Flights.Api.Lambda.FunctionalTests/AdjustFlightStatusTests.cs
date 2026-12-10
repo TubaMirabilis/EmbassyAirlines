@@ -38,32 +38,25 @@ public class AdjustFlightStatusTests : BaseFunctionalTest
     [Fact]
     public async Task AdjustFlightStatus_Should_ReturnOk_WhenFlightStatusIsAdjustedRepeatedly()
     {
-        var flight = await ScheduleFlightAsync();
+        var flight = await ScheduleFlightAsync(TestContext.Current.CancellationToken);
         var id = flight.Id;
         var dto = new AdjustFlightStatusDto("Delayed");
         var response = await HttpClient.PatchAsJsonAsync($"flights/{id}/status", dto, TestContext.Current.CancellationToken);
-        var content = await response.Content.ReadAsStreamAsync(TestContext.Current.CancellationToken);
-        var flight2 = await JsonSerializer.DeserializeAsync<FlightDto>(content, JsonSerializerOptions.Web, TestContext.Current.CancellationToken);
-        if (flight2 is null)
-        {
-            throw new JsonException("Deserialized aircraft is null");
-        }
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var flight2 = await DeserializeAsync<FlightDto>(response, TestContext.Current.CancellationToken);
         flight2.Status.Should().BeEquivalentTo("Delayed");
         var dto2 = new AdjustFlightStatusDto("Cancelled");
         var response2 = await HttpClient.PatchAsJsonAsync($"flights/{id}/status", dto2, TestContext.Current.CancellationToken);
-        var content2 = await response2.Content.ReadAsStreamAsync(TestContext.Current.CancellationToken);
-        var flight3 = await JsonSerializer.DeserializeAsync<FlightDto>(content2, JsonSerializerOptions.Web, TestContext.Current.CancellationToken);
-        if (flight3 is null)
-        {
-            throw new JsonException("Deserialized aircraft is null");
-        }
+        response2.StatusCode.Should().Be(HttpStatusCode.OK);
+        var flight3 = await DeserializeAsync<FlightDto>(response2, TestContext.Current.CancellationToken);
         flight3.Status.Should().BeEquivalentTo("Cancelled");
     }
+
     [Fact]
     public async Task AdjustStatus_Should_ReturnConflict_WhenDelayingArrivedFlight()
     {
         var ct = TestContext.Current.CancellationToken;
-        var flight = await ScheduleFlightAsync();
+        var flight = await ScheduleFlightAsync(ct);
         var start = TimeHelpers.MinutesFromNowRoundedUp(_clock, -60);
         FlightMilestone[] milestones =
         [
@@ -81,11 +74,11 @@ public class AdjustFlightStatusTests : BaseFunctionalTest
         arrivedFlight.Status.Should().Be(FlightStatus.Arrived);
         var request = new AdjustFlightStatusDto("Delayed");
         using var invalidResponse = await HttpClient.PatchAsJsonAsync($"flights/{flight.Id}/status", request, ct);
-        await GetProblemDetailsFromResponseAndAssert(invalidResponse, HttpStatusCode.Conflict, "Cannot transition flight from Arrived to Delayed.");
+        await AssertProblemDetailsAsync(invalidResponse, HttpStatusCode.Conflict, "Cannot transition flight from Arrived to Delayed.", ct);
         var unchangedFlight = await LoadFlightAsync(flight.Id, ct);
         unchangedFlight.Status.Should().Be(FlightStatus.Arrived);
     }
-    private async Task<FlightDto> ScheduleFlightAsync()
+    private async Task<FlightDto> ScheduleFlightAsync(CancellationToken ct)
     {
         var departureInstant = TimeHelpers.MinutesFromNowRoundedUp(_clock, 30);
         var arrivalInstant = departureInstant + _flightDuration;
@@ -95,13 +88,13 @@ public class AdjustFlightStatusTests : BaseFunctionalTest
             departureLocalTime: departureZoned.ToDateTimeUnspecified(),
             arrivalLocalTime: arrivalZoned.ToDateTimeUnspecified());
         var duration = _flightDuration.ToTimeSpan();
-        var response = await HttpClient.PostAsJsonAsync("flights", request, TestContext.Current.CancellationToken);
+        var response = await HttpClient.PostAsJsonAsync("flights", request, ct);
         if (!response.IsSuccessStatusCode)
         {
-            var problemDetails = await DeserializeAsync<ProblemDetails>(response);
+            var problemDetails = await DeserializeAsync<ProblemDetails>(response, ct);
             throw new HttpRequestException($"Scheduling flight failed with status code {response.StatusCode}: {problemDetails.Detail}");
         }
-        var flight = await DeserializeAsync<FlightDto>(response);
+        var flight = await DeserializeAsync<FlightDto>(response, ct);
         flight.Should().Match<FlightDto>(x =>
             x.FlightNumberIata == request.FlightNumberIata &&
             x.FlightNumberIcao == request.FlightNumberIcao &&
@@ -125,15 +118,6 @@ public class AdjustFlightStatusTests : BaseFunctionalTest
             x.Status == "Scheduled" &&
             x.AircraftTailNumber == _aircraft1.TailNumber);
         return flight;
-    }
-    private static async Task<T> DeserializeAsync<T>(HttpResponseMessage response)
-    {
-        var stream = await response.Content.ReadAsStreamAsync(TestContext.Current.CancellationToken);
-        var result = await JsonSerializer.DeserializeAsync<T>(
-            stream,
-            JsonSerializerOptions.Web,
-            TestContext.Current.CancellationToken);
-        return result ?? throw new JsonException();
     }
     private ScheduleFlightDto CreateValidScheduleRequest(
         Guid? aircraftId = null,
@@ -161,20 +145,10 @@ public class AdjustFlightStatusTests : BaseFunctionalTest
             OperationType = "RevenuePassenger"
         };
     }
-    private async Task<HttpResponseMessage> RecordMilestoneAsync(
-    Guid flightId,
-    FlightMilestone milestone,
-    Instant occurredAt,
-    CancellationToken ct)
+    private async Task<HttpResponseMessage> RecordMilestoneAsync(Guid flightId, FlightMilestone milestone, Instant occurredAt, CancellationToken ct)
     {
-        var request = new RecordFlightMilestoneDto(
-            milestone.ToString(),
-            occurredAt.ToDateTimeOffset());
-
-        return await HttpClient.PatchAsJsonAsync(
-            $"flights/{flightId}/milestones",
-            request,
-            ct);
+        var request = new RecordFlightMilestoneDto(milestone.ToString(), occurredAt.ToDateTimeOffset());
+        return await HttpClient.PatchAsJsonAsync($"flights/{flightId}/milestones", request, ct);
     }
     private async Task<Flight> LoadFlightAsync(Guid flightId, CancellationToken ct)
     {
