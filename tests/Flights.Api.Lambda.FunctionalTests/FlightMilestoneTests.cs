@@ -1,6 +1,5 @@
 using System.Net;
 using System.Net.Http.Json;
-using System.Text.Json;
 using AwesomeAssertions;
 using Flights.Core.Models;
 using Flights.Infrastructure.Database;
@@ -11,12 +10,11 @@ using Shared.Contracts;
 
 namespace Flights.Api.Lambda.FunctionalTests;
 
-public sealed class FlightMilestoneTests : BaseFunctionalTest
+public sealed class FlightMilestoneTests : BaseFunctionalTest<FunctionalTestWebAppFactory>
 {
     private static readonly DateTimeZone _incheonTimeZone = DateTimeZoneProviders.Tzdb["Asia/Seoul"];
     private static readonly DateTimeZone _schipholTimeZone = DateTimeZoneProviders.Tzdb["Europe/Amsterdam"];
     private static readonly Duration _flightDuration = Duration.FromHours(10) + Duration.FromMinutes(30);
-    private readonly FunctionalTestWebAppFactory _factory;
     private readonly Airport _incheon;
     private readonly Airport _schiphol;
     private readonly Aircraft _aircraft;
@@ -27,7 +25,6 @@ public sealed class FlightMilestoneTests : BaseFunctionalTest
         ArgumentNullException.ThrowIfNull(factory.IncheonAirport);
         ArgumentNullException.ThrowIfNull(factory.SchipholAirport);
         ArgumentNullException.ThrowIfNull(factory.Aircraft1);
-        _factory = factory;
         _incheon = factory.IncheonAirport;
         _schiphol = factory.SchipholAirport;
         _aircraft = factory.Aircraft1;
@@ -221,7 +218,7 @@ public sealed class FlightMilestoneTests : BaseFunctionalTest
 
     private async Task<Flight> LoadFlightAsync(Guid flightId, CancellationToken ct)
     {
-        using var scope = _factory.Services.CreateScope();
+        using var scope = Factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         return await db.Flights
                        .AsNoTracking()
@@ -249,7 +246,7 @@ public sealed class FlightMilestoneTests : BaseFunctionalTest
         var response = await HttpClient.PostAsJsonAsync("flights", request, ct);
         response.EnsureSuccessStatusCode();
         var flight = await DeserializeAsync<FlightDto>(response, ct);
-        return flight?.Id ?? throw new JsonException();
+        return flight.Id;
     }
 
     private async Task<HttpResponseMessage> RecordMilestoneAsync(

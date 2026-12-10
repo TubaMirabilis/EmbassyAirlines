@@ -7,9 +7,14 @@ using Shared.HttpApiLambdaDefaults.Extensions;
 
 namespace Flights.Api.Lambda.FunctionalTests;
 
-public abstract class BaseFunctionalTest : IClassFixture<FunctionalTestWebAppFactory>
+public abstract class BaseFunctionalTest<TFactory> : IClassFixture<TFactory> where TFactory : FunctionalTestWebAppFactory
 {
-    protected BaseFunctionalTest(FunctionalTestWebAppFactory factory) => HttpClient = factory.CreateClient();
+    protected BaseFunctionalTest(TFactory factory)
+    {
+        Factory = factory;
+        HttpClient = factory.CreateClient();
+    }
+    protected TFactory Factory { get; }
     protected HttpClient HttpClient { get; }
     protected static async Task AssertProblemDetailsAsync(HttpResponseMessage response,
                                                           HttpStatusCode expectedStatusCode,

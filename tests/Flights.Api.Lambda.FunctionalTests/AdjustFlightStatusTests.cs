@@ -1,6 +1,5 @@
 using System.Net;
 using System.Net.Http.Json;
-using System.Text.Json;
 using AwesomeAssertions;
 using Flights.Core.Models;
 using Flights.Infrastructure.Database;
@@ -12,7 +11,7 @@ using Shared.Contracts;
 
 namespace Flights.Api.Lambda.FunctionalTests;
 
-public class AdjustFlightStatusTests : BaseFunctionalTest
+public class AdjustFlightStatusTests : BaseFunctionalTest<FunctionalTestWebAppFactory>
 {
     private readonly Airport _incheon;
     private readonly Airport _schiphol;
@@ -21,7 +20,6 @@ public class AdjustFlightStatusTests : BaseFunctionalTest
     private static readonly DateTimeZone _incheonTimeZone = DateTimeZoneProviders.Tzdb["Asia/Seoul"];
     private static readonly DateTimeZone _schipholTimeZone = DateTimeZoneProviders.Tzdb["Europe/Amsterdam"];
     private static readonly Duration _flightDuration = Duration.FromHours(10) + Duration.FromMinutes(30);
-    private readonly FunctionalTestWebAppFactory _factory;
     public AdjustFlightStatusTests(FunctionalTestWebAppFactory factory) : base(factory)
     {
         ArgumentNullException.ThrowIfNull(factory.IncheonAirport);
@@ -31,7 +29,6 @@ public class AdjustFlightStatusTests : BaseFunctionalTest
         _incheon = factory.IncheonAirport;
         _schiphol = factory.SchipholAirport;
         _aircraft1 = factory.Aircraft1;
-        _factory = factory;
         _clock = factory.Services.GetRequiredService<IClock>();
     }
 
@@ -152,7 +149,7 @@ public class AdjustFlightStatusTests : BaseFunctionalTest
     }
     private async Task<Flight> LoadFlightAsync(Guid flightId, CancellationToken ct)
     {
-        using var scope = _factory.Services.CreateScope();
+        using var scope = Factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         return await db.Flights
                        .AsNoTracking()

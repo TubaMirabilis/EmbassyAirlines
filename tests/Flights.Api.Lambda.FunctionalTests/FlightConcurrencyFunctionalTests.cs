@@ -8,32 +8,25 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using NodaTime;
 using Shared.Contracts;
-using Shared.HttpApiLambdaDefaults.Extensions;
 using Shared.TransactionalOutbox;
 
 namespace Flights.Api.Lambda.FunctionalTests;
 
-public sealed class FlightConcurrencyFunctionalTests : IClassFixture<ConcurrencyFunctionalTestWebAppFactory>
+public sealed class FlightConcurrencyFunctionalTests : BaseFunctionalTest<ConcurrencyFunctionalTestWebAppFactory>
 {
     private const string ConcurrencyConflictDetail = "The resource has changed or is no longer available. Refresh its state before retrying the operation.";
     private static readonly DateTimeZone _incheonTimeZone = DateTimeZoneProviders.Tzdb["Asia/Seoul"];
     private static readonly DateTimeZone _schipholTimeZone = DateTimeZoneProviders.Tzdb["Europe/Amsterdam"];
     private static readonly Duration _flightDuration = Duration.FromHours(10) + Duration.FromMinutes(30);
-    private readonly ConcurrencyFunctionalTestWebAppFactory _factory;
-    private readonly HttpClient _client;
     private readonly Airport _incheon;
     private readonly Airport _schiphol;
     private readonly Aircraft _aircraft;
     private readonly IClock _clock;
-
-    public FlightConcurrencyFunctionalTests(
-        ConcurrencyFunctionalTestWebAppFactory factory)
+    public FlightConcurrencyFunctionalTests(ConcurrencyFunctionalTestWebAppFactory factory) : base(factory)
     {
         ArgumentNullException.ThrowIfNull(factory.IncheonAirport);
         ArgumentNullException.ThrowIfNull(factory.SchipholAirport);
         ArgumentNullException.ThrowIfNull(factory.Aircraft1);
-        _factory = factory;
-        _client = factory.CreateClient();
         _incheon = factory.IncheonAirport;
         _schiphol = factory.SchipholAirport;
         _aircraft = factory.Aircraft1;
@@ -46,22 +39,12 @@ public sealed class FlightConcurrencyFunctionalTests : IClassFixture<Concurrency
         var ct = TestContext.Current.CancellationToken;
         var flight = await ScheduleFlightAsync(ct);
         var competingPricing = new AdjustFlightPricingDto(450, 4500);
-        _factory.Services
-                .GetRequiredService<ForceFlightConcurrencyConflictInterceptor>()
-                .Arm(flight.Id, (flightId, token) => AdjustPricingOutOfBandAsync(flightId, competingPricing, token));
-
-        var response = await _client.PatchAsJsonAsync(
-            $"flights/{flight.Id}/pricing",
-            new AdjustFlightPricingDto(500, 5000),
-            ct);
-
-        response.StatusCode.Should().Be(HttpStatusCode.Conflict);
-        var expected = response.StatusCode.CreateExpectedProblemDetails(ConcurrencyConflictDetail);
-        var actual = await response.ReadProblemDetailsAsync();
-        actual.Should().BeEquivalentTo(expected, options => options.Excluding(p => p.Extensions));
-
-        // The competing write must survive, and the rejected write must leave no trace in the outbox
-        using var scope = _factory.Services.CreateScope();
+        Factory.Services
+               .GetRequiredService<ForceFlightConcurrencyConflictInterceptor>()
+               .Arm(flight.Id, (flightId, token) => AdjustPricingOutOfBandAsync(flightId, competingPricing, token));
+        var response = await HttpClient.PatchAsJsonAsync($"flights/{flight.Id}/pricing", new AdjustFlightPricingDto(500, 5000), ct);
+        await AssertProblemDetailsAsync(response, HttpStatusCode.Conflict, ConcurrencyConflictDetail, ct);
+        using var scope = Factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var persisted = await db.Flights
                                 .AsNoTracking()
@@ -73,16 +56,13 @@ public sealed class FlightConcurrencyFunctionalTests : IClassFixture<Concurrency
                                            .Where(m => m.Name == nameof(FlightPricingAdjustedEvent))
                                            .Select(m => m.Content)
                                            .ToListAsync(ct);
-        pricingEventContents
-            .Select(content => JsonSerializer.Deserialize<FlightPricingAdjustedEvent>(content, JsonSerializerOptions.Web))
-            .Where(e => e?.FlightId == flight.Id)
-            .Should()
-            .ContainSingle()
-            .Which
-            .Should()
-            .Match<FlightPricingAdjustedEvent>(e =>
-                e.EconomyPrice == competingPricing.EconomyPrice &&
-                e.BusinessPrice == competingPricing.BusinessPrice);
+        pricingEventContents.Select(content => JsonSerializer.Deserialize<FlightPricingAdjustedEvent>(content, JsonSerializerOptions.Web))
+                            .Where(e => e?.FlightId == flight.Id)
+                            .Should()
+                            .ContainSingle()
+                            .Which
+                            .Should()
+                            .Match<FlightPricingAdjustedEvent>(e => e.EconomyPrice == competingPricing.EconomyPrice && e.BusinessPrice == competingPricing.BusinessPrice);
     }
 
     private async Task<FlightDto> ScheduleFlightAsync(CancellationToken ct)
@@ -103,15 +83,14 @@ public sealed class FlightConcurrencyFunctionalTests : IClassFixture<Concurrency
             SchedulingAmbiguityPolicy = "ThrowWhenAmbiguous",
             OperationType = "RevenuePassenger"
         };
-        var response = await _client.PostAsJsonAsync("flights", request, ct);
+        var response = await HttpClient.PostAsJsonAsync("flights", request, ct);
         response.EnsureSuccessStatusCode();
-        var flight = await response.Content.ReadFromJsonAsync<FlightDto>(ct);
-        return flight ?? throw new JsonException();
+        return await DeserializeAsync<FlightDto>(response, ct);
     }
 
     private async Task AdjustPricingOutOfBandAsync(Guid flightId, AdjustFlightPricingDto pricing, CancellationToken ct)
     {
-        using var scope = _factory.Services.CreateScope();
+        using var scope = Factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var flight = await db.Flights.SingleAsync(f => f.Id == flightId, ct);
         flight.AdjustPricing(new Money(pricing.EconomyPrice), new Money(pricing.BusinessPrice), _clock.GetCurrentInstant());

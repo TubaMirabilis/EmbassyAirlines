@@ -1,6 +1,5 @@
 using System.Net;
 using System.Net.Http.Json;
-using System.Text.Json;
 using AwesomeAssertions;
 using Flights.Core.Models;
 using Microsoft.AspNetCore.Mvc;
@@ -10,7 +9,7 @@ using Shared.Contracts;
 
 namespace Flights.Api.Lambda.FunctionalTests;
 
-public class FlightsTests : BaseFunctionalTest
+public class FlightsTests : BaseFunctionalTest<FunctionalTestWebAppFactory>
 {
     private readonly Airport _incheon;
     private readonly Airport _schiphol;
@@ -344,7 +343,7 @@ public class FlightsTests : BaseFunctionalTest
         enRouteFlight.Status.Should().BeEquivalentTo("EnRoute");
     }
 
-    private async Task<FlightListDto?> ListFlightsAsync(Uri uri)
+    private async Task<FlightListDto> ListFlightsAsync(Uri uri)
     {
         var response = await HttpClient.GetAsync(uri, TestContext.Current.CancellationToken);
         response.EnsureSuccessStatusCode();
