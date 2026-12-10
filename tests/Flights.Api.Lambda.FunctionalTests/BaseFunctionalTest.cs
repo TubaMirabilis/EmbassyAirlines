@@ -6,6 +6,7 @@ using Flights.Core.Models;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
 using NodaTime;
+using Shared.Contracts;
 using Shared.HttpApiLambdaDefaults.Extensions;
 
 namespace Flights.Api.Lambda.FunctionalTests;
@@ -66,4 +67,46 @@ public abstract class BaseFunctionalTest<TFactory> : IClassFixture<TFactory> whe
         }
         return result;
     }
+    protected ScheduleFlightDto CreateValidScheduleRequest(
+    Guid? aircraftId = null,
+    Guid? departureAirportId = null,
+    Guid? arrivalAirportId = null,
+    DateTime? departureLocalTime = null,
+    DateTime? arrivalLocalTime = null,
+    string schedulingAmbiguityPolicy = "ThrowWhenAmbiguous",
+    string flightNumberIata = "EB1",
+    string flightNumberIcao = "EBY1")
+    {
+        var departureInstant = TimeHelpers.MinutesFromNowRoundedUp(Clock, 30);
+        var arrivalInstant = departureInstant + FlightDuration;
+        return new ScheduleFlightDto
+        {
+            AircraftId = aircraftId ?? Aircraft1.Id,
+            FlightNumberIata = flightNumberIata,
+            FlightNumberIcao = flightNumberIcao,
+            DepartureAirportId = departureAirportId ?? Incheon.Id,
+            DepartureLocalTime = departureLocalTime ??
+                departureInstant.InZone(IncheonTimeZone)
+                                .ToDateTimeUnspecified(),
+            ArrivalAirportId = arrivalAirportId ?? Schiphol.Id,
+            ArrivalLocalTime = arrivalLocalTime ??
+                arrivalInstant.InZone(SchipholTimeZone)
+                              .ToDateTimeUnspecified(),
+            EconomyPrice = 400,
+            BusinessPrice = 4000,
+            SchedulingAmbiguityPolicy = schedulingAmbiguityPolicy,
+            OperationType = "RevenuePassenger"
+        };
+    }
+    protected async Task<FlightDto> ScheduleFlightAsync(ScheduleFlightDto request, CancellationToken ct)
+    {
+        using var response = await HttpClient.PostAsJsonAsync("flights", request, ct);
+        if (!response.IsSuccessStatusCode)
+        {
+            var problemDetails = await DeserializeAsync<ProblemDetails>(response, ct);
+            throw new HttpRequestException($"Scheduling flight failed with status code {response.StatusCode}: {problemDetails.Detail}");
+        }
+        return await DeserializeAsync<FlightDto>(response, ct);
+    }
+    protected Task<FlightDto> ScheduleFlightAsync(CancellationToken ct) => ScheduleFlightAsync(CreateValidScheduleRequest(), ct);
 }

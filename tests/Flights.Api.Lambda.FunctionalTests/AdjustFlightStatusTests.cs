@@ -3,7 +3,6 @@ using System.Net.Http.Json;
 using AwesomeAssertions;
 using Flights.Core.Models;
 using Flights.Infrastructure.Database;
-using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using NodaTime;
@@ -59,72 +58,6 @@ public class AdjustFlightStatusTests : BaseFunctionalTest<FunctionalTestWebAppFa
         await AssertProblemDetailsAsync(invalidResponse, HttpStatusCode.Conflict, "Cannot transition flight from Arrived to Delayed.", ct);
         var unchangedFlight = await LoadFlightAsync(flight.Id, ct);
         unchangedFlight.Status.Should().Be(FlightStatus.Arrived);
-    }
-    private async Task<FlightDto> ScheduleFlightAsync(CancellationToken ct)
-    {
-        var departureInstant = TimeHelpers.MinutesFromNowRoundedUp(Clock, 30);
-        var arrivalInstant = departureInstant + FlightDuration;
-        var departureZoned = departureInstant.InZone(IncheonTimeZone);
-        var arrivalZoned = arrivalInstant.InZone(SchipholTimeZone);
-        var request = CreateValidScheduleRequest(
-            departureLocalTime: departureZoned.ToDateTimeUnspecified(),
-            arrivalLocalTime: arrivalZoned.ToDateTimeUnspecified());
-        var duration = FlightDuration.ToTimeSpan();
-        var response = await HttpClient.PostAsJsonAsync("flights", request, ct);
-        if (!response.IsSuccessStatusCode)
-        {
-            var problemDetails = await DeserializeAsync<ProblemDetails>(response, ct);
-            throw new HttpRequestException($"Scheduling flight failed with status code {response.StatusCode}: {problemDetails.Detail}");
-        }
-        var flight = await DeserializeAsync<FlightDto>(response, ct);
-        flight.Should().Match<FlightDto>(x =>
-            x.FlightNumberIata == request.FlightNumberIata &&
-            x.FlightNumberIcao == request.FlightNumberIcao &&
-            x.DepartureAirportId == request.DepartureAirportId &&
-            x.DepartureAirportIataCode == Incheon.IataCode &&
-            x.DepartureAirportIcaoCode == Incheon.IcaoCode &&
-            x.DepartureAirportName == Incheon.Name &&
-            x.DepartureAirportTimeZoneId == Incheon.TimeZoneId &&
-            x.ArrivalAirportId == request.ArrivalAirportId &&
-            x.ArrivalAirportIataCode == Schiphol.IataCode &&
-            x.ArrivalAirportIcaoCode == Schiphol.IcaoCode &&
-            x.ArrivalAirportName == Schiphol.Name &&
-            x.ArrivalAirportTimeZoneId == Schiphol.TimeZoneId &&
-            x.DepartureTime == departureZoned.ToDateTimeOffset() &&
-            x.ArrivalTime == arrivalZoned.ToDateTimeOffset() &&
-            x.Duration == duration &&
-            x.EconomyPrice == request.EconomyPrice &&
-            x.BusinessPrice == request.BusinessPrice &&
-            x.AircraftId == request.AircraftId &&
-            x.AircraftEquipmentCode == Aircraft1.EquipmentCode &&
-            x.Status == "Scheduled" &&
-            x.AircraftTailNumber == Aircraft1.TailNumber);
-        return flight;
-    }
-    private ScheduleFlightDto CreateValidScheduleRequest(
-        Guid? aircraftId = null,
-        Guid? departureAirportId = null,
-        Guid? arrivalAirportId = null,
-        DateTime? departureLocalTime = null,
-        DateTime? arrivalLocalTime = null,
-        string schedulingAmbiguityPolicy = "ThrowWhenAmbiguous")
-    {
-        var departureInstant = TimeHelpers.MinutesFromNowRoundedUp(Clock, 30);
-        var arrivalInstant = departureInstant + FlightDuration;
-        return new ScheduleFlightDto
-        {
-            AircraftId = aircraftId ?? Aircraft1.Id,
-            FlightNumberIata = "EB1",
-            FlightNumberIcao = "EBY1",
-            DepartureAirportId = departureAirportId ?? Incheon.Id,
-            DepartureLocalTime = departureLocalTime ?? departureInstant.InZone(IncheonTimeZone).ToDateTimeUnspecified(),
-            ArrivalAirportId = arrivalAirportId ?? Schiphol.Id,
-            ArrivalLocalTime = arrivalLocalTime ?? arrivalInstant.InZone(SchipholTimeZone).ToDateTimeUnspecified(),
-            EconomyPrice = 400,
-            BusinessPrice = 4000,
-            SchedulingAmbiguityPolicy = schedulingAmbiguityPolicy,
-            OperationType = "RevenuePassenger"
-        };
     }
     private async Task<HttpResponseMessage> RecordMilestoneAsync(Guid flightId, FlightMilestone milestone, Instant occurredAt, CancellationToken ct)
     {

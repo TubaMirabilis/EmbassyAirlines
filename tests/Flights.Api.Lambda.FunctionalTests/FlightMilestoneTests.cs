@@ -24,7 +24,7 @@ public sealed class FlightMilestoneTests : BaseFunctionalTest<FunctionalTestWebA
     {
         var ct = TestContext.Current.CancellationToken;
         var expected = $"Cannot record {milestone} for a flight with status Scheduled. The flight must be EnRoute.";
-        var flightId = await ScheduleFlightAsync(ct);
+        var flightId = await ScheduleFlightAndGetIdAsync(ct);
         var occurredAt = TimeHelpers.MinutesFromNowRoundedUp(Clock, -60);
         using var response = await RecordMilestoneAsync(flightId, milestone, occurredAt, ct);
         await AssertProblemDetailsAsync(response, HttpStatusCode.BadRequest, expected, ct);
@@ -36,7 +36,7 @@ public sealed class FlightMilestoneTests : BaseFunctionalTest<FunctionalTestWebA
     public async Task RecordMilestone_Should_ReturnBadRequest_WhenMilestoneAlreadyRecorded(FlightMilestone milestone)
     {
         var ct = TestContext.Current.CancellationToken;
-        var flightId = await ScheduleFlightAsync(ct);
+        var flightId = await ScheduleFlightAndGetIdAsync(ct);
         var start = TimeHelpers.MinutesFromNowRoundedUp(Clock, -60);
         using (var offBlock = await RecordMilestoneAsync(flightId, FlightMilestone.OffBlock, start, ct))
         {
@@ -64,7 +64,7 @@ public sealed class FlightMilestoneTests : BaseFunctionalTest<FunctionalTestWebA
     public async Task RecordMilestone_Should_ReturnBadRequest_WhenTimestampPrecedesPreviousMilestone(FlightMilestone milestone)
     {
         var ct = TestContext.Current.CancellationToken;
-        var flightId = await ScheduleFlightAsync(ct);
+        var flightId = await ScheduleFlightAndGetIdAsync(ct);
         var start = TimeHelpers.MinutesFromNowRoundedUp(Clock, -60);
         FlightMilestone[] prerequisites = milestone switch
         {
@@ -89,7 +89,7 @@ public sealed class FlightMilestoneTests : BaseFunctionalTest<FunctionalTestWebA
     public async Task RecordMilestone_Should_NotMoveUpdatedAtBackwards_WhenMilestonesAreRecordedRetrospectively()
     {
         var ct = TestContext.Current.CancellationToken;
-        var flightId = await ScheduleFlightAsync(ct);
+        var flightId = await ScheduleFlightAndGetIdAsync(ct);
         var previousUpdatedAt = (await LoadFlightAsync(flightId, ct)).UpdatedAt;
 
         // Every milestone happened before the flight was even scheduled. Whole-minute
@@ -127,7 +127,7 @@ public sealed class FlightMilestoneTests : BaseFunctionalTest<FunctionalTestWebA
     public async Task RecordMilestone_Should_ReturnBadRequest_WhenPrerequisiteMilestoneIsMissing(FlightMilestone milestone)
     {
         var ct = TestContext.Current.CancellationToken;
-        var flightId = await ScheduleFlightAsync(ct);
+        var flightId = await ScheduleFlightAndGetIdAsync(ct);
         var occurredAt = TimeHelpers.MinutesFromNowRoundedUp(Clock, -60);
         using (var offBlock = await RecordMilestoneAsync(flightId, FlightMilestone.OffBlock, occurredAt, ct))
         {
@@ -151,7 +151,7 @@ public sealed class FlightMilestoneTests : BaseFunctionalTest<FunctionalTestWebA
     public async Task RecordMilestone_Should_ReturnBadRequest_WhenOffBlockIsRecordedTwice()
     {
         var ct = TestContext.Current.CancellationToken;
-        var flightId = await ScheduleFlightAsync(ct);
+        var flightId = await ScheduleFlightAndGetIdAsync(ct);
         var occurredAt = TimeHelpers.MinutesFromNowRoundedUp(Clock, -60);
         using (var first = await RecordMilestoneAsync(flightId, FlightMilestone.OffBlock, occurredAt, ct))
         {
@@ -169,7 +169,7 @@ public sealed class FlightMilestoneTests : BaseFunctionalTest<FunctionalTestWebA
     public async Task RecordMilestone_Should_ReturnBadRequest_WhenOnBlockIsRecordedTwice()
     {
         var ct = TestContext.Current.CancellationToken;
-        var flightId = await ScheduleFlightAsync(ct);
+        var flightId = await ScheduleFlightAndGetIdAsync(ct);
         var start = TimeHelpers.MinutesFromNowRoundedUp(Clock, -60);
         FlightMilestone[] milestones =
         [
@@ -209,31 +209,12 @@ public sealed class FlightMilestoneTests : BaseFunctionalTest<FunctionalTestWebA
                        .AsNoTracking()
                        .SingleAsync(f => f.Id == flightId, ct);
     }
-
-    private async Task<Guid> ScheduleFlightAsync(CancellationToken ct)
+    private async Task<Guid> ScheduleFlightAndGetIdAsync(CancellationToken ct)
     {
-        var departureInstant = TimeHelpers.MinutesFromNowRoundedUp(Clock, 30);
-        var arrivalInstant = departureInstant + FlightDuration;
-        var request = new ScheduleFlightDto
-        {
-            AircraftId = Aircraft1.Id,
-            FlightNumberIata = "EB2",
-            FlightNumberIcao = "EBY2",
-            DepartureAirportId = Incheon.Id,
-            DepartureLocalTime = departureInstant.InZone(IncheonTimeZone).ToDateTimeUnspecified(),
-            ArrivalAirportId = Schiphol.Id,
-            ArrivalLocalTime = arrivalInstant.InZone(SchipholTimeZone).ToDateTimeUnspecified(),
-            EconomyPrice = 400,
-            BusinessPrice = 4000,
-            SchedulingAmbiguityPolicy = "ThrowWhenAmbiguous",
-            OperationType = "RevenuePassenger"
-        };
-        var response = await HttpClient.PostAsJsonAsync("flights", request, ct);
-        response.EnsureSuccessStatusCode();
-        var flight = await DeserializeAsync<FlightDto>(response, ct);
+        var request = CreateValidScheduleRequest(flightNumberIata: "EB2", flightNumberIcao: "EBY2");
+        var flight = await ScheduleFlightAsync(request, ct);
         return flight.Id;
     }
-
     private async Task<HttpResponseMessage> RecordMilestoneAsync(
     Guid flightId,
     FlightMilestone milestone,

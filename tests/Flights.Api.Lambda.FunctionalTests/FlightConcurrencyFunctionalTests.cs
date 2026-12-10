@@ -51,30 +51,6 @@ public sealed class FlightConcurrencyFunctionalTests : BaseFunctionalTest<Concur
                                 e.EconomyPrice == competingPricing.EconomyPrice &&
                                 e.BusinessPrice == competingPricing.BusinessPrice);
     }
-
-    private async Task<FlightDto> ScheduleFlightAsync(CancellationToken ct)
-    {
-        var departureInstant = TimeHelpers.MinutesFromNowRoundedUp(Clock, 30);
-        var arrivalInstant = departureInstant + FlightDuration;
-        var request = new ScheduleFlightDto
-        {
-            AircraftId = Aircraft1.Id,
-            FlightNumberIata = "EB1",
-            FlightNumberIcao = "EBY1",
-            DepartureAirportId = Incheon.Id,
-            DepartureLocalTime = departureInstant.InZone(IncheonTimeZone).ToDateTimeUnspecified(),
-            ArrivalAirportId = Schiphol.Id,
-            ArrivalLocalTime = arrivalInstant.InZone(SchipholTimeZone).ToDateTimeUnspecified(),
-            EconomyPrice = 400,
-            BusinessPrice = 4000,
-            SchedulingAmbiguityPolicy = "ThrowWhenAmbiguous",
-            OperationType = "RevenuePassenger"
-        };
-        var response = await HttpClient.PostAsJsonAsync("flights", request, ct);
-        response.EnsureSuccessStatusCode();
-        return await DeserializeAsync<FlightDto>(response, ct);
-    }
-
     private async Task AdjustPricingOutOfBandAsync(Guid flightId, AdjustFlightPricingDto pricing, CancellationToken ct)
     {
         using var scope = Factory.Services.CreateScope();

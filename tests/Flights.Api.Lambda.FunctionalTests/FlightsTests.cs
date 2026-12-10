@@ -2,7 +2,6 @@ using System.Net;
 using System.Net.Http.Json;
 using AwesomeAssertions;
 using Flights.Core.Models;
-using Microsoft.AspNetCore.Mvc;
 using NodaTime;
 using Shared.Contracts;
 
@@ -168,7 +167,7 @@ public class FlightsTests : BaseFunctionalTest<FunctionalTestWebAppFactory>
     public async Task Flight_Lifecycle_Should_Succeed()
     {
         await VerifyFlightListIsEmptyAsync();
-        var flight = await ScheduleFlightAsync();
+        var flight = await ScheduleAndVerifyFlightAsync(TestContext.Current.CancellationToken);
         await VerifyFlightIsListedAsync(flight);
         await VerifyFilteredListContainsFlightAsync(flight);
         await VerifyExcessPageReturnsLastPageAsync(flight);
@@ -190,76 +189,28 @@ public class FlightsTests : BaseFunctionalTest<FunctionalTestWebAppFactory>
         await RescheduleFlightAsync(flight);
         await RecordOffBlockMilestoneAsync(flight);
     }
-
     private async Task VerifyFlightListIsEmptyAsync()
     {
         var flights = await ListFlightsAsync(new Uri("flights", UriKind.Relative));
         flights.Should().BeEquivalentTo(new FlightListDto([], 1, 50, 0, false));
     }
-
-    private async Task<FlightDto> ScheduleFlightAsync()
-    {
-        var departureInstant = TimeHelpers.MinutesFromNowRoundedUp(Clock, 30);
-        var arrivalInstant = departureInstant + FlightDuration;
-        var departureZoned = departureInstant.InZone(IncheonTimeZone);
-        var arrivalZoned = arrivalInstant.InZone(SchipholTimeZone);
-        var request = CreateValidScheduleRequest(
-            departureLocalTime: departureZoned.ToDateTimeUnspecified(),
-            arrivalLocalTime: arrivalZoned.ToDateTimeUnspecified());
-        var duration = FlightDuration.ToTimeSpan();
-        var response = await HttpClient.PostAsJsonAsync("flights", request, TestContext.Current.CancellationToken);
-        if (!response.IsSuccessStatusCode)
-        {
-            var problemDetails = await DeserializeAsync<ProblemDetails>(response, TestContext.Current.CancellationToken);
-            throw new HttpRequestException($"Scheduling flight failed with status code {response.StatusCode}: {problemDetails.Detail}");
-        }
-        var flight = await DeserializeAsync<FlightDto>(response, TestContext.Current.CancellationToken);
-        flight.Should().Match<FlightDto>(x =>
-            x.FlightNumberIata == request.FlightNumberIata &&
-            x.FlightNumberIcao == request.FlightNumberIcao &&
-            x.DepartureAirportId == request.DepartureAirportId &&
-            x.DepartureAirportIataCode == Incheon.IataCode &&
-            x.DepartureAirportIcaoCode == Incheon.IcaoCode &&
-            x.DepartureAirportName == Incheon.Name &&
-            x.DepartureAirportTimeZoneId == Incheon.TimeZoneId &&
-            x.ArrivalAirportId == request.ArrivalAirportId &&
-            x.ArrivalAirportIataCode == Schiphol.IataCode &&
-            x.ArrivalAirportIcaoCode == Schiphol.IcaoCode &&
-            x.ArrivalAirportName == Schiphol.Name &&
-            x.ArrivalAirportTimeZoneId == Schiphol.TimeZoneId &&
-            x.DepartureTime == departureZoned.ToDateTimeOffset() &&
-            x.ArrivalTime == arrivalZoned.ToDateTimeOffset() &&
-            x.Duration == duration &&
-            x.EconomyPrice == request.EconomyPrice &&
-            x.BusinessPrice == request.BusinessPrice &&
-            x.AircraftId == request.AircraftId &&
-            x.AircraftEquipmentCode == Aircraft1.EquipmentCode &&
-            x.Status == "Scheduled" &&
-            x.AircraftTailNumber == Aircraft1.TailNumber);
-        return flight;
-    }
-
     private async Task VerifyFlightIsListedAsync(FlightDto flight)
     {
         var flights = await ListFlightsAsync(new Uri("flights", UriKind.Relative));
         flights.Should().BeEquivalentTo(new FlightListDto([flight], 1, 50, 1, false));
     }
-
     private async Task VerifyFilteredListContainsFlightAsync(FlightDto flight)
     {
         var uri = new Uri($"flights?from={Incheon.IataCode}&to={Schiphol.IataCode}&page=1&pageSize=50", UriKind.Relative);
         var flights = await ListFlightsAsync(uri);
         flights.Should().BeEquivalentTo(new FlightListDto([flight], 1, 50, 1, false));
     }
-
-    // Requesting a page beyond the last one should return the last page
     private async Task VerifyExcessPageReturnsLastPageAsync(FlightDto flight)
     {
         var uri = new Uri($"flights?from={Incheon.IataCode}&to={Schiphol.IataCode}&page=2&pageSize=50", UriKind.Relative);
         var flights = await ListFlightsAsync(uri);
         flights.Should().BeEquivalentTo(new FlightListDto([flight], 1, 50, 1, false));
     }
-
     private async Task VerifyFlightCanBeRetrievedByIdAsync(FlightDto flight)
     {
         var uri = new Uri($"flights/{flight.Id}", UriKind.Relative);
@@ -268,7 +219,6 @@ public class FlightsTests : BaseFunctionalTest<FunctionalTestWebAppFactory>
         var fetchedFlight = await DeserializeAsync<FlightDto>(response, TestContext.Current.CancellationToken);
         fetchedFlight.Should().BeEquivalentTo(flight);
     }
-
     private async Task<FlightDto> AssignAircraftAsync(FlightDto flight, Aircraft aircraft)
     {
         var request = new AssignAircraftToFlightDto(aircraft.Id);
@@ -281,7 +231,6 @@ public class FlightsTests : BaseFunctionalTest<FunctionalTestWebAppFactory>
         updatedFlight.AircraftId.Should().Be(aircraft.Id);
         return updatedFlight;
     }
-
     private async Task<FlightDto> AdjustPricingAsync(FlightDto flight, AdjustFlightPricingDto request)
     {
         var response = await HttpClient.PatchAsJsonAsync(
@@ -297,7 +246,6 @@ public class FlightsTests : BaseFunctionalTest<FunctionalTestWebAppFactory>
             x.BusinessPrice == request.BusinessPrice);
         return updatedFlight;
     }
-
     private async Task RescheduleFlightAsync(FlightDto flight)
     {
         var departureInstant = TimeHelpers.MinutesFromNowRoundedUp(Clock, 35);
@@ -316,7 +264,6 @@ public class FlightsTests : BaseFunctionalTest<FunctionalTestWebAppFactory>
             x.BusinessPrice == flight.BusinessPrice &&
             x.AircraftId == flight.AircraftId);
     }
-
     private async Task RecordOffBlockMilestoneAsync(FlightDto flight)
     {
         var request = new RecordFlightMilestoneDto("OffBlock", DateTimeOffset.UtcNow);
@@ -325,37 +272,45 @@ public class FlightsTests : BaseFunctionalTest<FunctionalTestWebAppFactory>
         var enRouteFlight = await DeserializeAsync<FlightDto>(response, TestContext.Current.CancellationToken);
         enRouteFlight.Status.Should().BeEquivalentTo("EnRoute");
     }
-
     private async Task<FlightListDto> ListFlightsAsync(Uri uri)
     {
         var response = await HttpClient.GetAsync(uri, TestContext.Current.CancellationToken);
         response.EnsureSuccessStatusCode();
         return await DeserializeAsync<FlightListDto>(response, TestContext.Current.CancellationToken);
     }
-
-    private ScheduleFlightDto CreateValidScheduleRequest(
-        Guid? aircraftId = null,
-        Guid? departureAirportId = null,
-        Guid? arrivalAirportId = null,
-        DateTime? departureLocalTime = null,
-        DateTime? arrivalLocalTime = null,
-        string schedulingAmbiguityPolicy = "ThrowWhenAmbiguous")
+    private async Task<FlightDto> ScheduleAndVerifyFlightAsync(CancellationToken ct)
     {
-        var departureInstant = TimeHelpers.MinutesFromNowRoundedUp(Clock, 30);
+        var departureInstant =
+            TimeHelpers.MinutesFromNowRoundedUp(Clock, 30);
         var arrivalInstant = departureInstant + FlightDuration;
-        return new ScheduleFlightDto
-        {
-            AircraftId = aircraftId ?? Aircraft1.Id,
-            FlightNumberIata = "EB1",
-            FlightNumberIcao = "EBY1",
-            DepartureAirportId = departureAirportId ?? Incheon.Id,
-            DepartureLocalTime = departureLocalTime ?? departureInstant.InZone(IncheonTimeZone).ToDateTimeUnspecified(),
-            ArrivalAirportId = arrivalAirportId ?? Schiphol.Id,
-            ArrivalLocalTime = arrivalLocalTime ?? arrivalInstant.InZone(SchipholTimeZone).ToDateTimeUnspecified(),
-            EconomyPrice = 400,
-            BusinessPrice = 4000,
-            SchedulingAmbiguityPolicy = schedulingAmbiguityPolicy,
-            OperationType = "RevenuePassenger"
-        };
+        var departureZoned = departureInstant.InZone(IncheonTimeZone);
+        var arrivalZoned = arrivalInstant.InZone(SchipholTimeZone);
+        var request = CreateValidScheduleRequest(
+            departureLocalTime: departureZoned.ToDateTimeUnspecified(),
+            arrivalLocalTime: arrivalZoned.ToDateTimeUnspecified());
+        var flight = await ScheduleFlightAsync(request, ct);
+        flight.Should().Match<FlightDto>(x =>
+            x.FlightNumberIata == request.FlightNumberIata &&
+            x.FlightNumberIcao == request.FlightNumberIcao &&
+            x.DepartureAirportId == request.DepartureAirportId &&
+            x.DepartureAirportIataCode == Incheon.IataCode &&
+            x.DepartureAirportIcaoCode == Incheon.IcaoCode &&
+            x.DepartureAirportName == Incheon.Name &&
+            x.DepartureAirportTimeZoneId == Incheon.TimeZoneId &&
+            x.ArrivalAirportId == request.ArrivalAirportId &&
+            x.ArrivalAirportIataCode == Schiphol.IataCode &&
+            x.ArrivalAirportIcaoCode == Schiphol.IcaoCode &&
+            x.ArrivalAirportName == Schiphol.Name &&
+            x.ArrivalAirportTimeZoneId == Schiphol.TimeZoneId &&
+            x.DepartureTime == departureZoned.ToDateTimeOffset() &&
+            x.ArrivalTime == arrivalZoned.ToDateTimeOffset() &&
+            x.Duration == FlightDuration.ToTimeSpan() &&
+            x.EconomyPrice == request.EconomyPrice &&
+            x.BusinessPrice == request.BusinessPrice &&
+            x.AircraftId == request.AircraftId &&
+            x.AircraftEquipmentCode == Aircraft1.EquipmentCode &&
+            x.Status == "Scheduled" &&
+            x.AircraftTailNumber == Aircraft1.TailNumber);
+        return flight;
     }
 }
