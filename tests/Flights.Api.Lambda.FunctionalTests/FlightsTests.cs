@@ -129,7 +129,9 @@ public class FlightsTests : BaseFunctionalTest<FunctionalTestWebAppFactory>
     public async Task RescheduleFlight_Should_ReturnBadRequest_WhenSchedulingAmbiguityPolicyIsInvalid()
     {
         var id = Guid.NewGuid();
-        var dto = new RescheduleFlightDto(DateTime.UtcNow.AddHours(1), DateTime.UtcNow.AddHours(2), "InvalidPolicy");
+        var departureInstant = TimeHelpers.MinutesFromNowRoundedUp(Clock, 60);
+        var arrivalInstant = departureInstant + FlightDuration;
+        var dto = new RescheduleFlightDto(departureInstant.InZone(IncheonTimeZone).ToDateTimeUnspecified(), arrivalInstant.InZone(SchipholTimeZone).ToDateTimeUnspecified(), "InvalidPolicy");
         var response = await HttpClient.PatchAsJsonAsync($"flights/{id}/schedule", dto, TestContext.Current.CancellationToken);
         var expected = "Invalid scheduling ambiguity policy";
         await AssertProblemDetailsAsync(response, HttpStatusCode.BadRequest, expected, TestContext.Current.CancellationToken);
@@ -139,7 +141,9 @@ public class FlightsTests : BaseFunctionalTest<FunctionalTestWebAppFactory>
     public async Task RescheduleFlight_Should_ReturnNotFound_WhenFlightDoesNotExist()
     {
         var id = Guid.NewGuid();
-        var dto = new RescheduleFlightDto(DateTime.UtcNow.AddHours(1), DateTime.UtcNow.AddHours(2), "ThrowWhenAmbiguous");
+        var departureInstant = TimeHelpers.MinutesFromNowRoundedUp(Clock, 60);
+        var arrivalInstant = departureInstant + FlightDuration;
+        var dto = new RescheduleFlightDto(departureInstant.InZone(IncheonTimeZone).ToDateTimeUnspecified(), arrivalInstant.InZone(SchipholTimeZone).ToDateTimeUnspecified(), "ThrowWhenAmbiguous");
         var response = await HttpClient.PatchAsJsonAsync($"flights/{id}/schedule", dto, TestContext.Current.CancellationToken);
         await AssertProblemDetailsAsync(response, HttpStatusCode.NotFound, $"Flight with ID {id} not found", TestContext.Current.CancellationToken);
     }
@@ -147,20 +151,21 @@ public class FlightsTests : BaseFunctionalTest<FunctionalTestWebAppFactory>
     [Fact]
     public async Task RecordOffBlockMilestone_Should_ReturnNotFound_WhenFlightDoesNotExist()
     {
+        var ct = TestContext.Current.CancellationToken;
         var id = Guid.NewGuid();
-        var dto = new RecordFlightMilestoneDto("OffBlock", DateTimeOffset.UtcNow);
-        var response = await HttpClient.PatchAsJsonAsync($"flights/{id}/milestones", dto, TestContext.Current.CancellationToken);
-        await AssertProblemDetailsAsync(response, HttpStatusCode.NotFound, $"Flight with ID {id} not found", TestContext.Current.CancellationToken);
+        using var response = await RecordMilestoneAsync(id, FlightMilestone.OffBlock, Clock.GetCurrentInstant(), ct);
+        await AssertProblemDetailsAsync(response, HttpStatusCode.NotFound, $"Flight with ID {id} not found", ct);
     }
 
     [Fact]
     public async Task RecordOffBlockMilestone_Should_ReturnBadRequest_WhenFutureToleranceLimitIsViolated()
     {
+        var ct = TestContext.Current.CancellationToken;
         var id = Guid.NewGuid();
-        var dto = new RecordFlightMilestoneDto("OffBlock", DateTimeOffset.UtcNow.AddMinutes(15));
-        var response = await HttpClient.PatchAsJsonAsync($"flights/{id}/milestones", dto, TestContext.Current.CancellationToken);
+        var occurredAt = Clock.GetCurrentInstant() + Duration.FromMinutes(15);
+        using var response = await RecordMilestoneAsync(id, FlightMilestone.OffBlock, occurredAt, ct);
         var expected = "The request submitted a timestamp which violates the future tolerance limit.";
-        await AssertProblemDetailsAsync(response, HttpStatusCode.BadRequest, expected, TestContext.Current.CancellationToken);
+        await AssertProblemDetailsAsync(response, HttpStatusCode.BadRequest, expected, ct);
     }
 
     [Fact]
@@ -178,7 +183,7 @@ public class FlightsTests : BaseFunctionalTest<FunctionalTestWebAppFactory>
         var response = await HttpClient.PatchAsJsonAsync($"flights/{flight.Id}/pricing", dto, TestContext.Current.CancellationToken);
         var pricingError = "Value must be greater than or equal to zero. (Parameter 'amount')";
         await AssertProblemDetailsAsync(response, HttpStatusCode.BadRequest, pricingError, TestContext.Current.CancellationToken);
-        var departureInstant = TimeHelpers.MinutesFromNowRoundedUp(Clock, 1).Minus(Duration.FromHours(1));
+        var departureInstant = TimeHelpers.MinutesFromNowRoundedUp(Clock, -59);
         var arrivalInstant = departureInstant + FlightDuration;
         var departureZoned = departureInstant.InZone(IncheonTimeZone);
         var arrivalZoned = arrivalInstant.InZone(SchipholTimeZone);
@@ -267,7 +272,7 @@ public class FlightsTests : BaseFunctionalTest<FunctionalTestWebAppFactory>
     private async Task RecordOffBlockMilestoneAsync(FlightDto flight)
     {
         var ct = TestContext.Current.CancellationToken;
-        using var response = await RecordMilestoneAsync(flight.Id, FlightMilestone.OffBlock, Instant.FromDateTimeOffset(DateTimeOffset.UtcNow), ct);
+        using var response = await RecordMilestoneAsync(flight.Id, FlightMilestone.OffBlock, Clock.GetCurrentInstant(), ct);
         response.EnsureSuccessStatusCode();
         var enRouteFlight = await DeserializeAsync<FlightDto>(response, ct);
         enRouteFlight.Status.Should().BeEquivalentTo("EnRoute");

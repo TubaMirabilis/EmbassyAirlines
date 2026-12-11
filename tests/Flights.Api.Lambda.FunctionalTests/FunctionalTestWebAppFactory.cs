@@ -29,9 +29,10 @@ public class FunctionalTestWebAppFactory : WebApplicationFactory<Program>, IAsyn
     {
         await _dbContainer.StartAsync();
         var clock = Services.GetRequiredService<IClock>();
+        var createdAt = clock.GetCurrentInstant();
         IncheonAirport = Airport.Create(new AirportCreationArgs
         {
-            CreatedAt = clock.GetCurrentInstant(),
+            CreatedAt = createdAt,
             IataCode = "ICN",
             IcaoCode = "RKSI",
             Id = Guid.NewGuid(),
@@ -40,15 +41,15 @@ public class FunctionalTestWebAppFactory : WebApplicationFactory<Program>, IAsyn
         });
         SchipholAirport = Airport.Create(new AirportCreationArgs
         {
-            CreatedAt = clock.GetCurrentInstant(),
+            CreatedAt = createdAt,
             IataCode = "AMS",
             IcaoCode = "EHAM",
             Id = Guid.NewGuid(),
             Name = "Schiphol Airport",
             TimeZoneId = "Europe/Amsterdam"
         });
-        Aircraft1 = Aircraft.Create(Guid.NewGuid(), "C-FJRN", "B78X", clock.GetCurrentInstant());
-        Aircraft2 = Aircraft.Create(Guid.NewGuid(), "C-FJRO", "B78X", clock.GetCurrentInstant());
+        Aircraft1 = Aircraft.Create(Guid.NewGuid(), "C-FJRN", "B78X", createdAt);
+        Aircraft2 = Aircraft.Create(Guid.NewGuid(), "C-FJRO", "B78X", createdAt);
         using var scope = Services.CreateScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         dbContext.Airports.AddRange(IncheonAirport, SchipholAirport);
