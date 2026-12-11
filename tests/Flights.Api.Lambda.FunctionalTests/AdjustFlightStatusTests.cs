@@ -45,8 +45,7 @@ public class AdjustFlightStatusTests : BaseFunctionalTest<FunctionalTestWebAppFa
         ];
         for (var i = 0; i < milestones.Length; i++)
         {
-            using var response = await RecordMilestoneAsync(flight.Id, milestones[i], start + Duration.FromMinutes(i * 10), ct);
-            response.EnsureSuccessStatusCode();
+            await RecordMilestoneSuccessfullyAsync(flight.Id, milestones[i], start + Duration.FromMinutes(i * 10), ct);
         }
         var arrivedFlight = await LoadFlightAsync(flight.Id, ct);
         arrivedFlight.Status.Should().Be(FlightStatus.Arrived);
@@ -55,10 +54,5 @@ public class AdjustFlightStatusTests : BaseFunctionalTest<FunctionalTestWebAppFa
         await AssertProblemDetailsAsync(invalidResponse, HttpStatusCode.Conflict, "Cannot transition flight from Arrived to Delayed.", ct);
         var unchangedFlight = await LoadFlightAsync(flight.Id, ct);
         unchangedFlight.Status.Should().Be(FlightStatus.Arrived);
-    }
-    private async Task<HttpResponseMessage> RecordMilestoneAsync(Guid flightId, FlightMilestone milestone, Instant occurredAt, CancellationToken ct)
-    {
-        var request = new RecordFlightMilestoneDto(milestone.ToString(), occurredAt.ToDateTimeOffset());
-        return await HttpClient.PatchAsJsonAsync($"flights/{flightId}/milestones", request, ct);
     }
 }

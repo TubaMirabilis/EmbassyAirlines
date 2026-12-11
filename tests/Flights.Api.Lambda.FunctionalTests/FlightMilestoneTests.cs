@@ -1,9 +1,7 @@
 using System.Net;
-using System.Net.Http.Json;
 using AwesomeAssertions;
 using Flights.Core.Models;
 using NodaTime;
-using Shared.Contracts;
 
 namespace Flights.Api.Lambda.FunctionalTests;
 
@@ -30,26 +28,20 @@ public sealed class FlightMilestoneTests : BaseFunctionalTest<FunctionalTestWebA
     [Theory]
     [InlineData(FlightMilestone.Takeoff)]
     [InlineData(FlightMilestone.Landing)]
-    public async Task RecordMilestone_Should_ReturnBadRequest_WhenMilestoneAlreadyRecorded(FlightMilestone milestone)
+    public async Task RecordMilestone_Should_ReturnBadRequest_WhenMilestoneAlreadyRecorded(
+    FlightMilestone milestone)
     {
         var ct = TestContext.Current.CancellationToken;
         var flightId = await ScheduleFlightAndGetIdAsync(ct);
         var start = TimeHelpers.MinutesFromNowRoundedUp(Clock, -60);
-        using (var offBlock = await RecordMilestoneAsync(flightId, FlightMilestone.OffBlock, start, ct))
-        {
-            offBlock.EnsureSuccessStatusCode();
-        }
+        await RecordMilestoneSuccessfullyAsync(flightId, FlightMilestone.OffBlock, start, ct);
         var occurredAt = start + Duration.FromMinutes(10);
         if (milestone == FlightMilestone.Landing)
         {
-            using var takeoff = await RecordMilestoneAsync(flightId, FlightMilestone.Takeoff, occurredAt, ct);
-            takeoff.EnsureSuccessStatusCode();
+            await RecordMilestoneSuccessfullyAsync(flightId, FlightMilestone.Takeoff, occurredAt, ct);
             occurredAt += Duration.FromMinutes(10);
         }
-        using (var first = await RecordMilestoneAsync(flightId, milestone, occurredAt, ct))
-        {
-            first.EnsureSuccessStatusCode();
-        }
+        await RecordMilestoneSuccessfullyAsync(flightId, milestone, occurredAt, ct);
         using var duplicate = await RecordMilestoneAsync(flightId, milestone, occurredAt, ct);
         await AssertProblemDetailsAsync(duplicate, HttpStatusCode.BadRequest, $"The {milestone} milestone has already been recorded.", ct);
     }
@@ -72,8 +64,7 @@ public sealed class FlightMilestoneTests : BaseFunctionalTest<FunctionalTestWebA
         };
         for (var i = 0; i < prerequisites.Length; i++)
         {
-            using var response = await RecordMilestoneAsync(flightId, prerequisites[i], start + Duration.FromMinutes(i * 10), ct);
-            response.EnsureSuccessStatusCode();
+            await RecordMilestoneSuccessfullyAsync(flightId, prerequisites[i], start + Duration.FromMinutes(i * 10), ct);
         }
         var invalidTime = start + Duration.FromMinutes((prerequisites.Length - 1) * 10 - 1);
         using var invalidResponse = await RecordMilestoneAsync(flightId, milestone, invalidTime, ct);
@@ -88,9 +79,6 @@ public sealed class FlightMilestoneTests : BaseFunctionalTest<FunctionalTestWebA
         var ct = TestContext.Current.CancellationToken;
         var flightId = await ScheduleFlightAndGetIdAsync(ct);
         var previousUpdatedAt = (await LoadFlightAsync(flightId, ct)).UpdatedAt;
-
-        // Every milestone happened before the flight was even scheduled. Whole-minute
-        // instants round-trip through PostgreSQL's microsecond precision unchanged.
         var offBlockAt = TimeHelpers.MinutesFromNowRoundedUp(Clock, -60);
         (FlightMilestone Milestone, Instant OccurredAt)[] milestones =
         [
@@ -99,24 +87,18 @@ public sealed class FlightMilestoneTests : BaseFunctionalTest<FunctionalTestWebA
             (FlightMilestone.Landing, offBlockAt + Duration.FromMinutes(40)),
             (FlightMilestone.OnBlock, offBlockAt + Duration.FromMinutes(50)),
         ];
-
         foreach (var (milestone, occurredAt) in milestones)
         {
             var requestedAt = Clock.GetCurrentInstant();
-            var request = new RecordFlightMilestoneDto(milestone.ToString(), occurredAt.ToDateTimeOffset());
-            var response = await HttpClient.PatchAsJsonAsync($"flights/{flightId}/milestones", request, ct);
-            response.EnsureSuccessStatusCode();
-
+            await RecordMilestoneSuccessfullyAsync(flightId, milestone, occurredAt, ct);
             var flight = await LoadFlightAsync(flightId, ct);
             GetMilestoneAt(flight, milestone).Should().Be(occurredAt);
             flight.UpdatedAt.Should().BeGreaterThanOrEqualTo(requestedAt);
             flight.UpdatedAt.Should().BeGreaterThanOrEqualTo(previousUpdatedAt);
             previousUpdatedAt = flight.UpdatedAt;
         }
-
         (await LoadFlightAsync(flightId, ct)).Status.Should().Be(FlightStatus.Arrived);
     }
-
 
     [Theory]
     [InlineData(FlightMilestone.Landing)]
@@ -126,10 +108,7 @@ public sealed class FlightMilestoneTests : BaseFunctionalTest<FunctionalTestWebA
         var ct = TestContext.Current.CancellationToken;
         var flightId = await ScheduleFlightAndGetIdAsync(ct);
         var occurredAt = TimeHelpers.MinutesFromNowRoundedUp(Clock, -60);
-        using (var offBlock = await RecordMilestoneAsync(flightId, FlightMilestone.OffBlock, occurredAt, ct))
-        {
-            offBlock.EnsureSuccessStatusCode();
-        }
+        await RecordMilestoneSuccessfullyAsync(flightId, FlightMilestone.OffBlock, occurredAt, ct);
         using var response = await RecordMilestoneAsync(flightId, milestone, occurredAt + Duration.FromMinutes(10), ct);
         var missingMilestone = milestone switch
         {
@@ -150,10 +129,7 @@ public sealed class FlightMilestoneTests : BaseFunctionalTest<FunctionalTestWebA
         var ct = TestContext.Current.CancellationToken;
         var flightId = await ScheduleFlightAndGetIdAsync(ct);
         var occurredAt = TimeHelpers.MinutesFromNowRoundedUp(Clock, -60);
-        using (var first = await RecordMilestoneAsync(flightId, FlightMilestone.OffBlock, occurredAt, ct))
-        {
-            first.EnsureSuccessStatusCode();
-        }
+        await RecordMilestoneSuccessfullyAsync(flightId, FlightMilestone.OffBlock, occurredAt, ct);
         using var duplicate = await RecordMilestoneAsync(flightId, FlightMilestone.OffBlock, occurredAt + Duration.FromMinutes(10), ct);
         var expected = "Cannot record OffBlock for a flight with status EnRoute. The flight must be Scheduled or Delayed.";
         await AssertProblemDetailsAsync(duplicate, HttpStatusCode.BadRequest, expected, ct);
@@ -177,8 +153,7 @@ public sealed class FlightMilestoneTests : BaseFunctionalTest<FunctionalTestWebA
         ];
         for (var i = 0; i < milestones.Length; i++)
         {
-            using var response = await RecordMilestoneAsync(flightId, milestones[i], start + Duration.FromMinutes(i * 10), ct);
-            response.EnsureSuccessStatusCode();
+            await RecordMilestoneSuccessfullyAsync(flightId, milestones[i], start + Duration.FromMinutes(i * 10), ct);
         }
         var originalOnBlockAt = start + Duration.FromMinutes(30);
         using var duplicate = await RecordMilestoneAsync(flightId, FlightMilestone.OnBlock, start + Duration.FromMinutes(40), ct);
@@ -202,20 +177,5 @@ public sealed class FlightMilestoneTests : BaseFunctionalTest<FunctionalTestWebA
         var request = CreateValidScheduleRequest(flightNumberIata: "EB2", flightNumberIcao: "EBY2");
         var flight = await ScheduleFlightAsync(request, ct);
         return flight.Id;
-    }
-    private async Task<HttpResponseMessage> RecordMilestoneAsync(
-    Guid flightId,
-    FlightMilestone milestone,
-    Instant occurredAt,
-    CancellationToken ct)
-    {
-        var request = new RecordFlightMilestoneDto(
-            milestone.ToString(),
-            occurredAt.ToDateTimeOffset());
-
-        return await HttpClient.PatchAsJsonAsync(
-            $"flights/{flightId}/milestones",
-            request,
-            ct);
     }
 }

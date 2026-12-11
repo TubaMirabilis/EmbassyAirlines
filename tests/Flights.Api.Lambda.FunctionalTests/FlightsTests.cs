@@ -266,10 +266,10 @@ public class FlightsTests : BaseFunctionalTest<FunctionalTestWebAppFactory>
     }
     private async Task RecordOffBlockMilestoneAsync(FlightDto flight)
     {
-        var request = new RecordFlightMilestoneDto("OffBlock", DateTimeOffset.UtcNow);
-        var response = await HttpClient.PatchAsJsonAsync($"flights/{flight.Id}/milestones", request, TestContext.Current.CancellationToken);
+        var ct = TestContext.Current.CancellationToken;
+        using var response = await RecordMilestoneAsync(flight.Id, FlightMilestone.OffBlock, Instant.FromDateTimeOffset(DateTimeOffset.UtcNow), ct);
         response.EnsureSuccessStatusCode();
-        var enRouteFlight = await DeserializeAsync<FlightDto>(response, TestContext.Current.CancellationToken);
+        var enRouteFlight = await DeserializeAsync<FlightDto>(response, ct);
         enRouteFlight.Status.Should().BeEquivalentTo("EnRoute");
     }
     private async Task<FlightListDto> ListFlightsAsync(Uri uri)

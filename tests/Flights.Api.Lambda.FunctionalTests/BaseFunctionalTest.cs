@@ -119,4 +119,14 @@ public abstract class BaseFunctionalTest<TFactory> : IClassFixture<TFactory> whe
                        .AsNoTracking()
                        .SingleAsync(f => f.Id == flightId, ct);
     }
+    protected Task<HttpResponseMessage> RecordMilestoneAsync(Guid flightId, FlightMilestone milestone, Instant occurredAt, CancellationToken ct)
+    {
+        var request = new RecordFlightMilestoneDto(milestone.ToString(), occurredAt.ToDateTimeOffset());
+        return HttpClient.PatchAsJsonAsync($"flights/{flightId}/milestones", request, ct);
+    }
+    protected async Task RecordMilestoneSuccessfullyAsync(Guid flightId, FlightMilestone milestone, Instant occurredAt, CancellationToken ct)
+    {
+        using var response = await RecordMilestoneAsync(flightId, milestone, occurredAt, ct);
+        response.EnsureSuccessStatusCode();
+    }
 }
