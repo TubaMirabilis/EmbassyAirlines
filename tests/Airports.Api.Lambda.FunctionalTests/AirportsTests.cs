@@ -1,5 +1,5 @@
+using System.Net;
 using System.Net.Http.Json;
-using System.Text.Json;
 using AwesomeAssertions;
 using Shared.Contracts;
 
@@ -22,7 +22,7 @@ public class AirportsTests : BaseFunctionalTest
         var response = await HttpClient.PostAsJsonAsync("airports", request, TestContext.Current.CancellationToken);
 
         // Assert
-        await GetProblemDetailsFromResponseAndAssert(response, error);
+        await AssertProblemDetailsAsync(response, HttpStatusCode.BadRequest, error, TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -36,7 +36,7 @@ public class AirportsTests : BaseFunctionalTest
         var response = await HttpClient.PostAsJsonAsync("airports", request, TestContext.Current.CancellationToken);
 
         // Assert
-        await GetProblemDetailsFromResponseAndAssert(response, error);
+        await AssertProblemDetailsAsync(response, HttpStatusCode.BadRequest, error, TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -50,7 +50,7 @@ public class AirportsTests : BaseFunctionalTest
         var response = await HttpClient.PostAsJsonAsync("airports", request, TestContext.Current.CancellationToken);
 
         // Assert
-        await GetProblemDetailsFromResponseAndAssert(response, error);
+        await AssertProblemDetailsAsync(response, HttpStatusCode.BadRequest, error, TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -64,7 +64,7 @@ public class AirportsTests : BaseFunctionalTest
         var response = await HttpClient.PostAsJsonAsync("airports", request, TestContext.Current.CancellationToken);
 
         // Assert
-        await GetProblemDetailsFromResponseAndAssert(response, error);
+        await AssertProblemDetailsAsync(response, HttpStatusCode.BadRequest, error, TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -78,7 +78,7 @@ public class AirportsTests : BaseFunctionalTest
         var response = await HttpClient.PostAsJsonAsync("airports", request, TestContext.Current.CancellationToken);
 
         // Assert
-        await GetProblemDetailsFromResponseAndAssert(response, error);
+        await AssertProblemDetailsAsync(response, HttpStatusCode.BadRequest, error, TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -92,7 +92,7 @@ public class AirportsTests : BaseFunctionalTest
         var response = await HttpClient.PostAsJsonAsync("airports", request, TestContext.Current.CancellationToken);
 
         // Assert
-        await GetProblemDetailsFromResponseAndAssert(response, error);
+        await AssertProblemDetailsAsync(response, HttpStatusCode.BadRequest, error, TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -106,7 +106,7 @@ public class AirportsTests : BaseFunctionalTest
         var response = await HttpClient.PostAsJsonAsync("airports", request, TestContext.Current.CancellationToken);
 
         // Assert
-        await GetProblemDetailsFromResponseAndAssert(response, error);
+        await AssertProblemDetailsAsync(response, HttpStatusCode.BadRequest, error, TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -120,7 +120,7 @@ public class AirportsTests : BaseFunctionalTest
         var response = await HttpClient.PostAsJsonAsync("airports", request, TestContext.Current.CancellationToken);
 
         // Assert
-        await GetProblemDetailsFromResponseAndAssert(response, error);
+        await AssertProblemDetailsAsync(response, HttpStatusCode.BadRequest, error, TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -134,7 +134,7 @@ public class AirportsTests : BaseFunctionalTest
         var response = await HttpClient.PostAsJsonAsync("airports", request, TestContext.Current.CancellationToken);
 
         // Assert
-        await GetProblemDetailsFromResponseAndAssert(response, error);
+        await AssertProblemDetailsAsync(response, HttpStatusCode.BadRequest, error, TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -148,7 +148,7 @@ public class AirportsTests : BaseFunctionalTest
         var response = await HttpClient.PostAsJsonAsync("airports", request, TestContext.Current.CancellationToken);
 
         // Assert
-        await GetProblemDetailsFromResponseAndAssert(response, error);
+        await AssertProblemDetailsAsync(response, HttpStatusCode.BadRequest, error, TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -163,7 +163,7 @@ public class AirportsTests : BaseFunctionalTest
         var response = await HttpClient.GetAsync(uri, TestContext.Current.CancellationToken);
 
         // Assert
-        await GetProblemDetailsFromResponseAndAssert(response, error);
+        await AssertProblemDetailsAsync(response, HttpStatusCode.NotFound, error, TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -173,22 +173,16 @@ public class AirportsTests : BaseFunctionalTest
         var request = new CreateOrUpdateAirportDto("CYVR", "YVR", "Vancouver Intercontinental Airport", "America/Vancouver");
         var uri = new Uri($"airports/{id}", UriKind.Relative);
         var response = await HttpClient.PutAsJsonAsync(uri, request, TestContext.Current.CancellationToken);
-        await GetProblemDetailsFromResponseAndAssert(response, $"Airport with ID {id} not found");
+        await AssertProblemDetailsAsync(response, HttpStatusCode.NotFound, $"Airport with ID {id} not found", TestContext.Current.CancellationToken);
     }
 
     [Fact]
     public async Task Airport_Lifecycle_Should_Succeed()
     {
-        var ct = TestContext.Current.CancellationToken;
         // Create
         var request = new CreateOrUpdateAirportDto("CYVR", "YVR", "Vancouver International Airport", "America/Vancouver");
-        var response = await HttpClient.PostAsJsonAsync("airports", request, ct);
-        var content = await response.Content.ReadAsStreamAsync(ct);
-        var airport = await JsonSerializer.DeserializeAsync<AirportDto>(content, JsonSerializerOptions.Web, ct);
-        if (airport is null)
-        {
-            throw new JsonException("Expected airport object not returned");
-        }
+        var response = await HttpClient.PostAsJsonAsync("airports", request, TestContext.Current.CancellationToken);
+        var airport = await DeserializeAsync<AirportDto>(response, TestContext.Current.CancellationToken);
         airport.Should().Match<AirportDto>(x =>
             x.Name == request.Name &&
             x.IataCode == request.IataCode &&
@@ -196,17 +190,16 @@ public class AirportsTests : BaseFunctionalTest
 
         // Update should return BadRequest when IcaoCode is empty
         var updateRequestWithEmptyIcao = new CreateOrUpdateAirportDto("", "YVR", "Vancouver Intercontinental Airport", "America/Vancouver");
-        var updateUriWithEmptyIcao = new Uri($"airports/{airport.Id}", UriKind.Relative);
-        var updateResponseWithEmptyIcao = await HttpClient.PutAsJsonAsync(updateUriWithEmptyIcao, updateRequestWithEmptyIcao, ct);
-        await GetProblemDetailsFromResponseAndAssert(updateResponseWithEmptyIcao, "ICAO Code must consist of 4 uppercase letters only.");
+        var resourceUri = new Uri($"airports/{airport.Id}", UriKind.Relative);
+        var updateError = "ICAO Code must consist of 4 uppercase letters only.";
+        var updateResponseWithEmptyIcao = await HttpClient.PutAsJsonAsync(resourceUri, updateRequestWithEmptyIcao, TestContext.Current.CancellationToken);
+        await AssertProblemDetailsAsync(updateResponseWithEmptyIcao, HttpStatusCode.BadRequest, updateError, TestContext.Current.CancellationToken);
 
         // Update
         var updateRequest = new CreateOrUpdateAirportDto("CYVR", "YVR", "Vancouver Intercontinental Airport", "America/Vancouver");
         var expected = new AirportDto(airport.Id, updateRequest.Name, updateRequest.IcaoCode, updateRequest.IataCode, updateRequest.TimeZoneId);
-        var updateUri = new Uri($"airports/{airport.Id}", UriKind.Relative);
-        var updateResponse = await HttpClient.PutAsJsonAsync(updateUri, updateRequest, ct);
-        var updateContent = await updateResponse.Content.ReadAsStreamAsync(ct);
-        var updatedAirport = await JsonSerializer.DeserializeAsync<AirportDto>(updateContent, JsonSerializerOptions.Web, ct);
+        var updateResponse = await HttpClient.PutAsJsonAsync(resourceUri, updateRequest, TestContext.Current.CancellationToken);
+        var updatedAirport = await DeserializeAsync<AirportDto>(updateResponse, TestContext.Current.CancellationToken);
         updatedAirport.Should().BeEquivalentTo(expected);
     }
 }

@@ -33,8 +33,7 @@ public class AdjustFlightStatusTests : BaseFunctionalTest<FunctionalTestWebAppFa
     [Fact]
     public async Task AdjustStatus_Should_ReturnConflict_WhenDelayingArrivedFlight()
     {
-        var ct = TestContext.Current.CancellationToken;
-        var flight = await ScheduleFlightAsync(ct);
+        var flight = await ScheduleFlightAsync(TestContext.Current.CancellationToken);
         var start = TimeHelpers.MinutesFromNowRoundedUp(Clock, -60);
         FlightMilestone[] milestones =
         [
@@ -43,16 +42,17 @@ public class AdjustFlightStatusTests : BaseFunctionalTest<FunctionalTestWebAppFa
         FlightMilestone.Landing,
         FlightMilestone.OnBlock
         ];
+        var error = "Cannot transition flight from Arrived to Delayed.";
         for (var i = 0; i < milestones.Length; i++)
         {
-            await RecordMilestoneSuccessfullyAsync(flight.Id, milestones[i], start + Duration.FromMinutes(i * 10), ct);
+            await RecordMilestoneSuccessfullyAsync(flight.Id, milestones[i], start + Duration.FromMinutes(i * 10), TestContext.Current.CancellationToken);
         }
-        var arrivedFlight = await LoadFlightAsync(flight.Id, ct);
+        var arrivedFlight = await LoadFlightAsync(flight.Id, TestContext.Current.CancellationToken);
         arrivedFlight.Status.Should().Be(FlightStatus.Arrived);
         var request = new AdjustFlightStatusDto("Delayed");
-        using var invalidResponse = await HttpClient.PatchAsJsonAsync($"flights/{flight.Id}/status", request, ct);
-        await AssertProblemDetailsAsync(invalidResponse, HttpStatusCode.Conflict, "Cannot transition flight from Arrived to Delayed.", ct);
-        var unchangedFlight = await LoadFlightAsync(flight.Id, ct);
+        using var invalidResponse = await HttpClient.PatchAsJsonAsync($"flights/{flight.Id}/status", request, TestContext.Current.CancellationToken);
+        await AssertProblemDetailsAsync(invalidResponse, HttpStatusCode.Conflict, error, TestContext.Current.CancellationToken);
+        var unchangedFlight = await LoadFlightAsync(flight.Id, TestContext.Current.CancellationToken);
         unchangedFlight.Status.Should().Be(FlightStatus.Arrived);
     }
 }

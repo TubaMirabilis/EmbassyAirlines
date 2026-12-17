@@ -18,11 +18,11 @@ public sealed class FlightMilestoneTests : BaseFunctionalTest<FunctionalTestWebA
     public async Task RecordMilestone_Should_ReturnBadRequest_WhenFlightIsNotEnRoute(FlightMilestone milestone)
     {
         var ct = TestContext.Current.CancellationToken;
-        var expected = $"Cannot record {milestone} for a flight with status Scheduled. The flight must be EnRoute.";
+        var error = $"Cannot record {milestone} for a flight with status Scheduled. The flight must be EnRoute.";
         var flightId = await ScheduleFlightAndGetIdAsync(ct);
         var occurredAt = TimeHelpers.MinutesFromNowRoundedUp(Clock, -60);
         using var response = await RecordMilestoneAsync(flightId, milestone, occurredAt, ct);
-        await AssertProblemDetailsAsync(response, HttpStatusCode.BadRequest, expected, ct);
+        await AssertProblemDetailsAsync(response, HttpStatusCode.BadRequest, error, ct);
     }
 
     [Theory]
@@ -69,8 +69,8 @@ public sealed class FlightMilestoneTests : BaseFunctionalTest<FunctionalTestWebA
         var invalidTime = start + Duration.FromMinutes((prerequisites.Length - 1) * 10 - 1);
         using var invalidResponse = await RecordMilestoneAsync(flightId, milestone, invalidTime, ct);
         var previousMilestone = prerequisites[^1];
-        var expected = $"The {milestone} timestamp cannot be earlier than the {previousMilestone} timestamp. (Parameter 'occurredAt')";
-        await AssertProblemDetailsWithDetailPrefixAsync(invalidResponse, HttpStatusCode.BadRequest, expected, ct);
+        var error = $"The {milestone} timestamp cannot be earlier than the {previousMilestone} timestamp. (Parameter 'occurredAt')";
+        await AssertProblemDetailsWithDetailPrefixAsync(invalidResponse, HttpStatusCode.BadRequest, error, ct);
     }
 
     [Fact]
@@ -116,8 +116,8 @@ public sealed class FlightMilestoneTests : BaseFunctionalTest<FunctionalTestWebA
             FlightMilestone.OnBlock => FlightMilestone.Landing,
             _ => throw new ArgumentOutOfRangeException(nameof(milestone))
         };
-        var expected = $"Cannot record {milestone} before the {missingMilestone} milestone.";
-        await AssertProblemDetailsAsync(response, HttpStatusCode.BadRequest, expected, ct);
+        var error = $"Cannot record {milestone} before the {missingMilestone} milestone.";
+        await AssertProblemDetailsAsync(response, HttpStatusCode.BadRequest, error, ct);
         var flight = await LoadFlightAsync(flightId, ct);
         flight.Status.Should().Be(FlightStatus.EnRoute);
         GetMilestoneAt(flight, milestone).Should().BeNull();
@@ -131,8 +131,8 @@ public sealed class FlightMilestoneTests : BaseFunctionalTest<FunctionalTestWebA
         var occurredAt = TimeHelpers.MinutesFromNowRoundedUp(Clock, -60);
         await RecordMilestoneSuccessfullyAsync(flightId, FlightMilestone.OffBlock, occurredAt, ct);
         using var duplicate = await RecordMilestoneAsync(flightId, FlightMilestone.OffBlock, occurredAt + Duration.FromMinutes(10), ct);
-        var expected = "Cannot record OffBlock for a flight with status EnRoute. The flight must be Scheduled or Delayed.";
-        await AssertProblemDetailsAsync(duplicate, HttpStatusCode.BadRequest, expected, ct);
+        var error = "Cannot record OffBlock for a flight with status EnRoute. The flight must be Scheduled or Delayed.";
+        await AssertProblemDetailsAsync(duplicate, HttpStatusCode.BadRequest, error, ct);
         var flight = await LoadFlightAsync(flightId, ct);
         flight.Status.Should().Be(FlightStatus.EnRoute);
         flight.OffBlockAt.Should().Be(occurredAt);
@@ -157,8 +157,8 @@ public sealed class FlightMilestoneTests : BaseFunctionalTest<FunctionalTestWebA
         }
         var originalOnBlockAt = start + Duration.FromMinutes(30);
         using var duplicate = await RecordMilestoneAsync(flightId, FlightMilestone.OnBlock, start + Duration.FromMinutes(40), ct);
-        var expected = "Cannot record OnBlock for a flight with status Arrived. The flight must be EnRoute.";
-        await AssertProblemDetailsAsync(duplicate, HttpStatusCode.BadRequest, expected, ct);
+        var error = "Cannot record OnBlock for a flight with status Arrived. The flight must be EnRoute.";
+        await AssertProblemDetailsAsync(duplicate, HttpStatusCode.BadRequest, error, ct);
         var flight = await LoadFlightAsync(flightId, ct);
         flight.Status.Should().Be(FlightStatus.Arrived);
         flight.OnBlockAt.Should().Be(originalOnBlockAt);

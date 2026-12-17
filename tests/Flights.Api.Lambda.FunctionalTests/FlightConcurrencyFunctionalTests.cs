@@ -21,15 +21,15 @@ public sealed class FlightConcurrencyFunctionalTests : BaseFunctionalTest<Concur
     [Fact]
     public async Task AdjustFlightPricing_should_return_conflict_when_flight_was_modified_concurrently()
     {
-        var ct = TestContext.Current.CancellationToken;
-        var flight = await ScheduleFlightAsync(ct);
+        var flight = await ScheduleFlightAsync(TestContext.Current.CancellationToken);
         var competingPricing = new AdjustFlightPricingDto(450, 4500);
         Factory.Services
                .GetRequiredService<ForceFlightConcurrencyConflictInterceptor>()
                .Arm(flight.Id, (flightId, token) => AdjustPricingOutOfBandAsync(flightId, competingPricing, token));
-        var response = await HttpClient.PatchAsJsonAsync($"flights/{flight.Id}/pricing", new AdjustFlightPricingDto(500, 5000), ct);
-        await AssertProblemDetailsAsync(response, HttpStatusCode.Conflict, ConcurrencyConflictDetail, ct);
-        var persisted = await LoadFlightAsync(flight.Id, ct);
+        var request = new AdjustFlightPricingDto(500, 5000);
+        var response = await HttpClient.PatchAsJsonAsync($"flights/{flight.Id}/pricing", request, TestContext.Current.CancellationToken);
+        await AssertProblemDetailsAsync(response, HttpStatusCode.Conflict, ConcurrencyConflictDetail, TestContext.Current.CancellationToken);
+        var persisted = await LoadFlightAsync(flight.Id, TestContext.Current.CancellationToken);
         persisted.EconomyPrice.Amount.Should().Be(competingPricing.EconomyPrice);
         persisted.BusinessPrice.Amount.Should().Be(competingPricing.BusinessPrice);
         using var scope = Factory.Services.CreateScope();
@@ -38,7 +38,7 @@ public sealed class FlightConcurrencyFunctionalTests : BaseFunctionalTest<Concur
                                            .AsNoTracking()
                                            .Where(m => m.Name == nameof(FlightPricingAdjustedEvent))
                                            .Select(m => m.Content)
-                                           .ToListAsync(ct);
+                                           .ToListAsync(TestContext.Current.CancellationToken);
         pricingEventContents.Select(content => JsonSerializer.Deserialize<FlightPricingAdjustedEvent>(content, JsonSerializerOptions.Web))
                             .Where(e => e?.FlightId == flight.Id)
                             .Should()
