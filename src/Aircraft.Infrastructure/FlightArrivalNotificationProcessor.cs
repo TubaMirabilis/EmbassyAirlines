@@ -20,7 +20,7 @@ public sealed class FlightArrivalNotificationProcessor
         _timeProvider = timeProvider;
     }
 
-    public Task<FlightArrivalProcessingResult> ProcessAsync(FlightArrivedEvent flightArrivedEvent, CancellationToken cancellationToken = default)
+    public Task<FlightArrivalProcessingResult> ProcessAsync(FlightArrivedEvent evnt, CancellationToken cancellationToken = default)
         => AircraftConcurrencyRetry.ExecuteAsync(async ct =>
     {
         await using var ctx = await _contextFactory.CreateDbContextAsync(ct);
@@ -30,36 +30,36 @@ public sealed class FlightArrivalNotificationProcessor
             INSERT INTO aircraft.inbox_messages
                 (event_id, processed_on_utc)
             VALUES
-                ({flightArrivedEvent.Id}, now())
+                ({evnt.Id}, now())
             ON CONFLICT (event_id) DO NOTHING;
         """, ct);
         if (claimed == 0)
         {
             return FlightArrivalProcessingResult.Duplicate;
         }
-        var aircraft = await ctx.Aircraft.SingleOrDefaultAsync(a => a.Id == flightArrivedEvent.AircraftId, ct);
+        var aircraft = await ctx.Aircraft.SingleOrDefaultAsync(a => a.Id == evnt.AircraftId, ct);
         if (aircraft is null)
         {
-            throw new InvalidOperationException($"Aircraft with ID {flightArrivedEvent.AircraftId} was not found.");
+            throw new InvalidOperationException($"Aircraft with ID {evnt.AircraftId} was not found.");
         }
         var now = _timeProvider.GetUtcNow();
-        var milestones = new FlightMilestones(flightArrivedEvent.OffBlockAt, flightArrivedEvent.TakeOffAt, flightArrivedEvent.LandingAt, flightArrivedEvent.OnBlockAt);
+        var milestones = new FlightMilestones(evnt.OffBlockAt, evnt.TakeOffAt, evnt.LandingAt, evnt.OnBlockAt);
         var args = new CompletedFlightCreationArgs
         {
-            ArrivalAirportIcao = flightArrivedEvent.ArrivalAirportIcaoCode,
+            ArrivalAirportIcao = evnt.ArrivalAirportIcaoCode,
             CreatedAt = now,
-            DepartureAirportIcao = flightArrivedEvent.DepartureAirportIcaoCode,
-            Id = flightArrivedEvent.FlightId,
+            DepartureAirportIcao = evnt.DepartureAirportIcaoCode,
+            Id = evnt.FlightId,
             Milestones = milestones
         };
         var flight = CompletedFlight.Create(args);
-        var history = await RecordCompletedFlightAsync(ctx, flightArrivedEvent.Id, flightArrivedEvent.AircraftId, flight, ct);
+        var history = await RecordCompletedFlightAsync(ctx, evnt.Id, evnt.AircraftId, flight, ct);
         if (aircraft.IsStaleFlightMovement(milestones.OnBlockAt))
         {
             await transaction.CommitAsync(ct);
             return new FlightArrivalProcessingResult(history, AircraftFlightStatusProcessingResult.Stale);
         }
-        aircraft.MarkAsParked(flightArrivedEvent.ArrivalAirportIcaoCode, milestones.OnBlockAt, now);
+        aircraft.MarkAsParked(evnt.ArrivalAirportIcaoCode, milestones.OnBlockAt, now);
         await ctx.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
         return new FlightArrivalProcessingResult(history, AircraftFlightStatusProcessingResult.Applied);
