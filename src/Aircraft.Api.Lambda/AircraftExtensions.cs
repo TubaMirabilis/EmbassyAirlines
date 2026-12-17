@@ -14,6 +14,8 @@ internal static class AircraftExtensions
         aircraft.MaximumZeroFuelWeight.Kilograms,
         aircraft.MaximumFuelWeight.Kilograms,
         aircraft.Situation.ToDto(),
-        aircraft.Seats.Count
+        aircraft.Seats.Count,
+        aircraft.InitialBlockTime,
+        aircraft.TotalBlockTime
     );
 }

@@ -31,6 +31,7 @@ internal sealed class ListAircraftEndpoint : IEndpoint
         pageSize = Math.Clamp(pageSize, 1, 200);
         var query = ctx.Aircraft
                        .Include(a => a.Seats)
+                       .Include(a => a.CompletedFlights)
                        .AsNoTracking();
         if (!string.IsNullOrWhiteSpace(parkedAt))
         {
