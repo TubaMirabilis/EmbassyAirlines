@@ -131,7 +131,12 @@ public class FlightsTests : BaseFunctionalTest<FunctionalTestWebAppFactory>
         var id = Guid.NewGuid();
         var departureInstant = TimeHelpers.MinutesFromNowRoundedUp(Clock, 60);
         var arrivalInstant = departureInstant + FlightDuration;
-        var dto = new RescheduleFlightDto(departureInstant.InZone(IncheonTimeZone).ToDateTimeUnspecified(), arrivalInstant.InZone(SchipholTimeZone).ToDateTimeUnspecified(), "InvalidPolicy");
+        var dto = new RescheduleFlightDto
+        {
+            DepartureLocalTime = departureInstant.InZone(IncheonTimeZone).ToDateTimeUnspecified(),
+            ArrivalLocalTime = arrivalInstant.InZone(SchipholTimeZone).ToDateTimeUnspecified(),
+            SchedulingAmbiguityPolicy = "InvalidPolicy"
+        };
         var response = await HttpClient.PatchAsJsonAsync($"flights/{id}/schedule", dto, TestContext.Current.CancellationToken);
         var expected = "Invalid scheduling ambiguity policy";
         await AssertProblemDetailsAsync(response, HttpStatusCode.BadRequest, expected, TestContext.Current.CancellationToken);
@@ -143,7 +148,12 @@ public class FlightsTests : BaseFunctionalTest<FunctionalTestWebAppFactory>
         var id = Guid.NewGuid();
         var departureInstant = TimeHelpers.MinutesFromNowRoundedUp(Clock, 60);
         var arrivalInstant = departureInstant + FlightDuration;
-        var dto = new RescheduleFlightDto(departureInstant.InZone(IncheonTimeZone).ToDateTimeUnspecified(), arrivalInstant.InZone(SchipholTimeZone).ToDateTimeUnspecified(), "ThrowWhenAmbiguous");
+        var dto = new RescheduleFlightDto
+        {
+            DepartureLocalTime = departureInstant.InZone(IncheonTimeZone).ToDateTimeUnspecified(),
+            ArrivalLocalTime = arrivalInstant.InZone(SchipholTimeZone).ToDateTimeUnspecified(),
+            SchedulingAmbiguityPolicy = "ThrowWhenAmbiguous"
+        };
         var response = await HttpClient.PatchAsJsonAsync($"flights/{id}/schedule", dto, TestContext.Current.CancellationToken);
         await AssertProblemDetailsAsync(response, HttpStatusCode.NotFound, $"Flight with ID {id} not found", TestContext.Current.CancellationToken);
     }
@@ -187,7 +197,12 @@ public class FlightsTests : BaseFunctionalTest<FunctionalTestWebAppFactory>
         var arrivalInstant = departureInstant + FlightDuration;
         var departureZoned = departureInstant.InZone(IncheonTimeZone);
         var arrivalZoned = arrivalInstant.InZone(SchipholTimeZone);
-        var dto2 = new RescheduleFlightDto(departureZoned.ToDateTimeUnspecified(), arrivalZoned.ToDateTimeUnspecified(), "ThrowWhenAmbiguous");
+        var dto2 = new RescheduleFlightDto
+        {
+            DepartureLocalTime = departureZoned.ToDateTimeUnspecified(),
+            ArrivalLocalTime = arrivalZoned.ToDateTimeUnspecified(),
+            SchedulingAmbiguityPolicy = "ThrowWhenAmbiguous"
+        };
         var response2 = await HttpClient.PatchAsJsonAsync($"flights/{flight.Id}/schedule", dto2, TestContext.Current.CancellationToken);
         var scheduleError = "Departure time cannot be in the past (Parameter 'args')";
         await AssertProblemDetailsAsync(response2, HttpStatusCode.BadRequest, scheduleError, TestContext.Current.CancellationToken);
@@ -257,7 +272,12 @@ public class FlightsTests : BaseFunctionalTest<FunctionalTestWebAppFactory>
         var arrivalInstant = departureInstant + FlightDuration;
         var departureZoned = departureInstant.InZone(IncheonTimeZone);
         var arrivalZoned = arrivalInstant.InZone(SchipholTimeZone);
-        var request = new RescheduleFlightDto(departureZoned.ToDateTimeUnspecified(), arrivalZoned.ToDateTimeUnspecified(), "ThrowWhenAmbiguous");
+        var request = new RescheduleFlightDto
+        {
+            DepartureLocalTime = departureZoned.ToDateTimeUnspecified(),
+            ArrivalLocalTime = arrivalZoned.ToDateTimeUnspecified(),
+            SchedulingAmbiguityPolicy = "ThrowWhenAmbiguous"
+        };
         var response = await HttpClient.PatchAsJsonAsync($"flights/{flight.Id}/schedule", request, TestContext.Current.CancellationToken);
         response.EnsureSuccessStatusCode();
         var rescheduledFlight = await DeserializeAsync<FlightDto>(response, TestContext.Current.CancellationToken);
