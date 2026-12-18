@@ -29,10 +29,7 @@ internal sealed class ListAircraftEndpoint : IEndpoint
         }
         page = Math.Max(page, 1);
         pageSize = Math.Clamp(pageSize, 1, 200);
-        var query = ctx.Aircraft
-                       .Include(a => a.Seats)
-                       .Include(a => a.CompletedFlights)
-                       .AsNoTracking();
+        var query = ctx.Aircraft.AsNoTracking();
         if (!string.IsNullOrWhiteSpace(parkedAt))
         {
             var parkedAtNorm = parkedAt.Trim().ToUpperInvariant();
@@ -56,8 +53,9 @@ internal sealed class ListAircraftEndpoint : IEndpoint
         var list = await query.OrderBy(a => a.Id)
                               .Skip((page - 1) * pageSize)
                               .Take(pageSize)
+                              .SelectDto()
                               .ToListAsync(ct);
-        var res = new AircraftListDto(list.Select(a => a.ToDto()), page, pageSize, count, page < pages);
+        var res = new AircraftListDto(list, page, pageSize, count, page < pages);
         return TypedResults.Ok(res);
     }
 }

@@ -21,16 +21,16 @@ internal sealed class GetAircraftEndpoint : IEndpoint
                                                                                        CancellationToken ct)
     {
         var aircraft = await ctx.Aircraft
-                                 .Include(a => a.Seats)
-                                 .Include(a => a.CompletedFlights)
-                                 .AsNoTracking()
-                                 .FirstOrDefaultAsync(a => a.Id == id, ct);
+                                .AsNoTracking()
+                                .Where(a => a.Id == id)
+                                .SelectDto()
+                                .FirstOrDefaultAsync(ct);
         if (aircraft is null)
         {
             logger.LogWarning("Aircraft with ID {Id} not found", id);
             var error = Error.NotFound("Aircraft.NotFound", $"Aircraft with ID {id} not found");
             return TypedResults.Problem(ErrorHandlingHelper.GetProblemDetails(error));
         }
-        return TypedResults.Ok(aircraft.ToDto());
+        return TypedResults.Ok(aircraft);
     }
 }
