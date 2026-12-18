@@ -19,6 +19,6 @@ internal static class AircraftQueryExtensions
         a.Situation.Status == Status.Parked ? a.Situation.ParkedAt! : a.Situation.EnRouteTo!),
         a.Seats.Count,
         a.InitialBlockTime,
-        a.InitialBlockTime + (EF.Functions.Sum(a.CompletedFlights.Select(f => f.Milestones.OnBlockAt - f.Milestones.OffBlockAt)) ?? TimeSpan.Zero)
+        a.InitialBlockTime + TimeSpan.FromSeconds(a.CompletedFlights.Sum(f => (f.Milestones.OnBlockAt - f.Milestones.OffBlockAt).TotalSeconds))
         ));
 }
