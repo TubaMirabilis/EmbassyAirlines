@@ -15,7 +15,10 @@ internal sealed class ListAirportsEndpoint : IEndpoint
               .ProducesProblem(StatusCodes.Status500InternalServerError);
     private static async Task<Ok<List<AirportDto>>> InvokeAsync(ApplicationDbContext ctx, CancellationToken ct)
     {
-        var res = await ctx.Airports.AsNoTracking().Select(a => new AirportDto(a.Id, a.Name, a.IcaoCode, a.IataCode, a.TimeZoneId)).ToListAsync(ct);
-        return TypedResults.Ok(res);
+        var result = await ctx.Airports
+                              .AsNoTracking()
+                              .SelectDto()
+                              .ToListAsync(ct);
+        return TypedResults.Ok(result);
     }
 }

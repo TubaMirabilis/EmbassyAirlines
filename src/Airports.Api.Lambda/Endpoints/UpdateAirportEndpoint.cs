@@ -46,6 +46,7 @@ internal sealed class UpdateAirportEndpoint : IEndpoint
         try
         {
             await ctx.SaveChangesAsync(ct);
+            return TypedResults.Ok(airport.ToDto());
         }
         catch (DbUpdateConcurrencyException ex)
         {
@@ -54,7 +55,5 @@ internal sealed class UpdateAirportEndpoint : IEndpoint
             var error = Error.Conflict("Airport.ConcurrencyConflict", description);
             return TypedResults.Problem(ErrorHandlingHelper.GetProblemDetails(error));
         }
-        var response = new AirportDto(airport.Id, airport.Name, airport.IcaoCode, airport.IataCode, airport.TimeZoneId);
-        return TypedResults.Ok(response);
     }
 }

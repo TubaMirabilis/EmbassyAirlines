@@ -43,7 +43,6 @@ internal sealed class CreateAirportEndpoint : IEndpoint
         var airport = Airport.Create(dto.IcaoCode, dto.IataCode, dto.Name, dto.TimeZoneId, timeProvider.GetUtcNow());
         ctx.Airports.Add(airport);
         await ctx.SaveChangesAsync(ct);
-        var body = new AirportDto(airport.Id, airport.Name, airport.IcaoCode, airport.IataCode, airport.TimeZoneId);
-        return TypedResults.Created($"/airports/{airport.Id}", body);
+        return TypedResults.Created($"/airports/{airport.Id}", airport.ToDto());
     }
 }

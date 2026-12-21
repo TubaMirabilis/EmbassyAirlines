@@ -20,13 +20,17 @@ internal sealed class GetAirportEndpoint : IEndpoint
                                                                                       Guid id,
                                                                                       CancellationToken ct)
     {
-        var airport = await ctx.Airports.AsNoTracking().FirstOrDefaultAsync(a => a.Id == id, ct);
+        var airport = await ctx.Airports
+                               .AsNoTracking()
+                               .Where(a => a.Id == id)
+                               .SelectDto()
+                               .FirstOrDefaultAsync(ct);
         if (airport is null)
         {
             logger.LogWarning("Airport with ID {Id} not found", id);
             var error = Error.NotFound("Airport.NotFound", $"Airport with ID {id} not found");
             return TypedResults.Problem(ErrorHandlingHelper.GetProblemDetails(error));
         }
-        return TypedResults.Ok(new AirportDto(airport.Id, airport.Name, airport.IcaoCode, airport.IataCode, airport.TimeZoneId));
+        return TypedResults.Ok(airport);
     }
 }
