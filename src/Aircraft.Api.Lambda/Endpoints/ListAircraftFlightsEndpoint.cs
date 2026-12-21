@@ -1,7 +1,9 @@
+using Aircraft.Core.Specifications;
 using Aircraft.Infrastructure.Database;
 using ErrorOr;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
+using Shared;
 using Shared.Contracts;
 using Shared.HttpApiLambdaDefaults;
 
@@ -44,28 +46,20 @@ internal sealed class ListAircraftFlightsEndpoint : IEndpoint
             return TypedResults.Problem(ErrorHandlingHelper.GetProblemDetails(error));
         }
         var query = ctx.Aircraft
-                       .AsNoTracking()
-                       .Where(a => a.Id == id)
-                       .SelectMany(a => a.CompletedFlights);
-        if (from.HasValue)
+                    .AsNoTracking()
+                    .Where(a => a.Id == id)
+                    .SelectMany(a => a.CompletedFlights);
+        if (from.HasValue || to.HasValue)
         {
-            var fromUtc = from.Value.ToUniversalTime();
-            query = query.Where(f => f.Milestones.OnBlockAt >= fromUtc);
-        }
-        if (to.HasValue)
-        {
-            var toUtc = to.Value.ToUniversalTime();
-            query = query.Where(f => f.Milestones.OnBlockAt < toUtc);
+            query = query.Where(new CompletedFlightPeriodSpecification(from, to));
         }
         if (!string.IsNullOrWhiteSpace(departureAirportIcaoCode))
         {
-            var departureAirportIcaoCodeNorm = departureAirportIcaoCode.Trim().ToUpperInvariant();
-            query = query.Where(f => f.DepartureAirportIcao == departureAirportIcaoCodeNorm);
+            query = query.Where(new DepartedFromAirportSpecification(departureAirportIcaoCode));
         }
         if (!string.IsNullOrWhiteSpace(arrivalAirportIcaoCode))
         {
-            var arrivalAirportIcaoCodeNorm = arrivalAirportIcaoCode.Trim().ToUpperInvariant();
-            query = query.Where(f => f.ArrivalAirportIcao == arrivalAirportIcaoCodeNorm);
+            query = query.Where(new ArrivedAtAirportSpecification(arrivalAirportIcaoCode));
         }
         var count = await query.CountAsync(ct);
         var pages = Math.Max(1, (int)Math.Ceiling(count / (double)pageSize));

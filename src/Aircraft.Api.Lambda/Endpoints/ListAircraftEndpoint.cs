@@ -1,7 +1,9 @@
+using Aircraft.Core.Specifications;
 using Aircraft.Infrastructure.Database;
 using ErrorOr;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
+using Shared;
 using Shared.Contracts;
 using Shared.HttpApiLambdaDefaults;
 
@@ -32,13 +34,11 @@ internal sealed class ListAircraftEndpoint : IEndpoint
         var query = ctx.Aircraft.AsNoTracking();
         if (!string.IsNullOrWhiteSpace(parkedAt))
         {
-            var parkedAtNorm = parkedAt.Trim().ToUpperInvariant();
-            query = query.Where(a => a.Situation.ParkedAt == parkedAtNorm);
+            query = query.Where(new ParkedAtAirportSpecification(parkedAt));
         }
         if (!string.IsNullOrWhiteSpace(enRouteTo))
         {
-            var enRouteToNorm = enRouteTo.Trim().ToUpperInvariant();
-            query = query.Where(a => a.Situation.EnRouteTo == enRouteToNorm);
+            query = query.Where(new EnRouteToAirportSpecification(enRouteTo));
         }
         var count = await query.CountAsync(ct);
         var pages = (int)Math.Ceiling(count / (double)pageSize);

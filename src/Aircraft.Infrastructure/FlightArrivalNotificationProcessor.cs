@@ -3,6 +3,7 @@ using System.Text;
 using Aircraft.Core.Models;
 using Aircraft.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
+using Shared;
 using Shared.Contracts;
 
 namespace Aircraft.Infrastructure;
@@ -87,9 +88,9 @@ public sealed class FlightArrivalNotificationProcessor
         {
             return CompletedFlightRecordingResult.Recorded;
         }
-        var specification = new MatchingCompletedFlightSpecification(aircraftId, flight);
         var matchesExisting = await ctx.Set<CompletedFlight>()
-                                       .AnyAsync(specification.Criteria, cancellationToken);
+                                       .Where(new MatchingCompletedFlightSpecification(aircraftId, flight))
+                                       .AnyAsync(cancellationToken);
         if (!matchesExisting)
         {
             var message = new StringBuilder();
