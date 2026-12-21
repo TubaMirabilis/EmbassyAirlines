@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using Shared;
 using Shared.Contracts;
 using Shared.HttpApiLambdaDefaults;
+using Shared.Npgsql;
 
 namespace Aircraft.Api.Lambda.Endpoints;
 
@@ -29,33 +30,13 @@ internal sealed class ListAircraftEndpoint : IEndpoint
             var error = Error.Validation("Aircraft.InvalidQuery", "Cannot filter by both parkedAt and enRouteTo simultaneously.");
             return TypedResults.Problem(ErrorHandlingHelper.GetProblemDetails(error));
         }
-        page = Math.Max(page, 1);
-        pageSize = Math.Clamp(pageSize, 1, 200);
-        var query = ctx.Aircraft.AsNoTracking();
-        if (!string.IsNullOrWhiteSpace(parkedAt))
-        {
-            query = query.Where(new ParkedAtAirportSpecification(parkedAt));
-        }
-        if (!string.IsNullOrWhiteSpace(enRouteTo))
-        {
-            query = query.Where(new EnRouteToAirportSpecification(enRouteTo));
-        }
-        var count = await query.CountAsync(ct);
-        var pages = (int)Math.Ceiling(count / (double)pageSize);
-        if (pages == 0)
-        {
-            pages = 1;
-        }
-        if (page > pages)
-        {
-            page = pages;
-        }
-        var list = await query.OrderBy(a => a.Id)
-                              .Skip((page - 1) * pageSize)
-                              .Take(pageSize)
-                              .SelectDto()
-                              .ToListAsync(ct);
-        var res = new AircraftListDto(list, page, pageSize, count, page < pages);
-        return TypedResults.Ok(res);
+        var result = await ctx.Aircraft
+                              .AsNoTracking()
+                              .WhereIf(!string.IsNullOrWhiteSpace(parkedAt), () => new ParkedAtAirportSpecification(parkedAt!))
+                              .WhereIf(!string.IsNullOrWhiteSpace(enRouteTo), () => new EnRouteToAirportSpecification(enRouteTo!))
+            .OrderBy(a => a.Id)
+            .SelectDto()
+            .ToPagedResultAsync(page, pageSize, ct);
+        return TypedResults.Ok(new AircraftListDto(result.Items, result.Page, result.PageSize, result.TotalCount, result.HasNextPage));
     }
 }

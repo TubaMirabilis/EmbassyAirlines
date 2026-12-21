@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using Shared;
 using Shared.Contracts;
 using Shared.HttpApiLambdaDefaults;
+using Shared.Npgsql;
 
 namespace Aircraft.Api.Lambda.Endpoints;
 
@@ -34,8 +35,6 @@ internal sealed class ListAircraftFlightsEndpoint : IEndpoint
             var error = Error.Validation("Aircraft.InvalidQuery", "From must be earlier than to.");
             return TypedResults.Problem(ErrorHandlingHelper.GetProblemDetails(error));
         }
-        page = Math.Max(page, 1);
-        pageSize = Math.Clamp(pageSize, 1, 200);
         var aircraftExists = await ctx.Aircraft
                                       .AsNoTracking()
                                       .AnyAsync(a => a.Id == id, ct);
@@ -45,31 +44,17 @@ internal sealed class ListAircraftFlightsEndpoint : IEndpoint
             var error = Error.NotFound("Aircraft.NotFound", $"Aircraft with ID {id} not found");
             return TypedResults.Problem(ErrorHandlingHelper.GetProblemDetails(error));
         }
-        var query = ctx.Aircraft
-                    .AsNoTracking()
-                    .Where(a => a.Id == id)
-                    .SelectMany(a => a.CompletedFlights);
-        if (from.HasValue || to.HasValue)
-        {
-            query = query.Where(new CompletedFlightPeriodSpecification(from, to));
-        }
-        if (!string.IsNullOrWhiteSpace(departureAirportIcaoCode))
-        {
-            query = query.Where(new DepartedFromAirportSpecification(departureAirportIcaoCode));
-        }
-        if (!string.IsNullOrWhiteSpace(arrivalAirportIcaoCode))
-        {
-            query = query.Where(new ArrivedAtAirportSpecification(arrivalAirportIcaoCode));
-        }
-        var count = await query.CountAsync(ct);
-        var pages = Math.Max(1, (int)Math.Ceiling(count / (double)pageSize));
-        page = Math.Min(page, pages);
-        var list = await query.OrderByDescending(f => f.Milestones.OnBlockAt)
+        var result = await ctx.Aircraft
+                              .AsNoTracking()
+                              .Where(a => a.Id == id)
+                              .SelectMany(a => a.CompletedFlights)
+                              .WhereIf(from.HasValue || to.HasValue, () => new CompletedFlightPeriodSpecification(from, to))
+                              .WhereIf(!string.IsNullOrWhiteSpace(departureAirportIcaoCode), () => new DepartedFromAirportSpecification(departureAirportIcaoCode!))
+                              .WhereIf(!string.IsNullOrWhiteSpace(arrivalAirportIcaoCode), () => new ArrivedAtAirportSpecification(arrivalAirportIcaoCode!))
+                              .OrderByDescending(f => f.Milestones.OnBlockAt)
                               .ThenBy(f => f.Id)
-                              .Skip((page - 1) * pageSize)
-                              .Take(pageSize)
-                              .ToListAsync(ct);
-        var res = new CompletedFlightListDto(list.Select(f => f.ToDto()), page, pageSize, count, page < pages);
-        return TypedResults.Ok(res);
+                              .SelectDto()
+                              .ToPagedResultAsync(page, pageSize, ct);
+        return TypedResults.Ok(new CompletedFlightListDto(result.Items, result.Page, result.PageSize, result.TotalCount, result.HasNextPage));
     }
 }
