@@ -48,9 +48,12 @@ internal sealed class ListAircraftFlightsEndpoint : IEndpoint
                               .AsNoTracking()
                               .Where(a => a.Id == id)
                               .SelectMany(a => a.CompletedFlights)
-                              .WhereIf(from.HasValue || to.HasValue, () => new CompletedFlightPeriodSpecification(from, to))
-                              .WhereIf(!string.IsNullOrWhiteSpace(departureAirportIcaoCode), () => new DepartedFromAirportSpecification(departureAirportIcaoCode!))
-                              .WhereIf(!string.IsNullOrWhiteSpace(arrivalAirportIcaoCode), () => new ArrivedAtAirportSpecification(arrivalAirportIcaoCode!))
+                              .WhereIf(from.HasValue || to.HasValue,
+                                  () => new CompletedFlightPeriodSpecification(from, to))
+                              .WhereIf(!string.IsNullOrWhiteSpace(departureAirportIcaoCode),
+                                  () => new DepartedFromAirportSpecification(departureAirportIcaoCode!))
+                              .WhereIf(!string.IsNullOrWhiteSpace(arrivalAirportIcaoCode),
+                                  () => new ArrivedAtAirportSpecification(arrivalAirportIcaoCode!))
                               .OrderByDescending(f => f.Milestones.OnBlockAt)
                               .ThenBy(f => f.Id)
                               .SelectDto()
