@@ -95,6 +95,13 @@ public class AircraftTests : BaseFunctionalTest
             x.Situation == request.Situation &&
             x.Seats == 337);
 
+        // Get by ID
+        var getUri = new Uri($"aircraft/{aircraft.Id}", UriKind.Relative);
+        var getResponse = await HttpClient.GetAsync(getUri, TestContext.Current.CancellationToken);
+        getResponse.EnsureSuccessStatusCode();
+        var retrievedAircraft = await DeserializeAsync<AircraftDto>(getResponse, TestContext.Current.CancellationToken);
+        retrievedAircraft.Should().BeEquivalentTo(aircraft);
+
         // Create should return conflict when creating aircraft with same tail number
         var conflictError = $"Aircraft with tail number {request.TailNumber} already exists";
         var conflictResponse = await HttpClient.PostAsJsonAsync("aircraft", request, TestContext.Current.CancellationToken);
