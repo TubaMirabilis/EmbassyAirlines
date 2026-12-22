@@ -1,7 +1,7 @@
 using Flights.Core.Models;
 using Shared.Contracts;
 
-namespace Flights.Api.Lambda.Extensions;
+namespace Flights.Api.Lambda;
 
 internal static class FlightExtensions
 {

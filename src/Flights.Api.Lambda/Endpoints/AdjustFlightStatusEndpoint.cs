@@ -1,5 +1,4 @@
 using ErrorOr;
-using Flights.Api.Lambda.Extensions;
 using Flights.Core.Models;
 using Flights.Infrastructure.Database;
 using Microsoft.AspNetCore.Http.HttpResults;

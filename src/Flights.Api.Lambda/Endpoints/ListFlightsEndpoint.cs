@@ -1,9 +1,11 @@
-using Flights.Api.Lambda.Extensions;
+using Flights.Core.Specifications;
 using Flights.Infrastructure.Database;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
+using Shared;
 using Shared.Contracts;
 using Shared.HttpApiLambdaDefaults;
+using Shared.Npgsql;
 
 namespace Flights.Api.Lambda.Endpoints;
 
@@ -21,36 +23,14 @@ internal sealed class ListFlightsEndpoint : IEndpoint
                                                                                          string? to = null,
                                                                                          CancellationToken ct = default)
     {
-        page = Math.Max(page, 1);
-        pageSize = Math.Clamp(pageSize, 1, 200);
-        var query = ctx.Flights
-                       .AsNoTracking();
-        if (!string.IsNullOrWhiteSpace(from))
-        {
-            var fromNorm = from.Trim().ToUpperInvariant();
-            query = query.Where(f => f.DepartureAirport.IataCode == fromNorm);
-        }
-        if (!string.IsNullOrWhiteSpace(to))
-        {
-            var toNorm = to.Trim().ToUpperInvariant();
-            query = query.Where(f => f.ArrivalAirport.IataCode == toNorm);
-        }
-        var count = await query.CountAsync(ct);
-        var pages = (int)Math.Ceiling(count / (double)pageSize);
-        if (pages == 0)
-        {
-            pages = 1;
-        }
-        if (page > pages)
-        {
-            page = pages;
-        }
-        var list = await query.OrderBy(f => f.DepartureLocalTime)
+        var result = await ctx.Flights
+                              .AsNoTracking()
+                              .WhereIf(!string.IsNullOrWhiteSpace(from), () => new DepartureAirportSpecification(from!))
+                              .WhereIf(!string.IsNullOrWhiteSpace(to), () => new ArrivalAirportSpecification(to!))
+                              .OrderBy(f => f.DepartureLocalTime)
                               .ThenBy(f => f.Id)
-                              .Skip((page - 1) * pageSize)
-                              .Take(pageSize)
-                              .ToListAsync(ct);
-        var res = new FlightListDto([.. list.Select(f => f.ToDto())], page, pageSize, count, page < pages);
-        return TypedResults.Ok(res);
+                              .SelectDto()
+                              .ToPagedResultAsync(page, pageSize, ct);
+        return TypedResults.Ok(new FlightListDto(result.Items, result.Page, result.PageSize, result.TotalCount, result.HasNextPage));
     }
 }

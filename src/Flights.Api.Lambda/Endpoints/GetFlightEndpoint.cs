@@ -1,5 +1,4 @@
 using ErrorOr;
-using Flights.Api.Lambda.Extensions;
 using Flights.Infrastructure.Database;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
@@ -23,13 +22,15 @@ internal sealed class GetFlightEndpoint : IEndpoint
     {
         var flight = await ctx.Flights
                               .AsNoTracking()
-                              .FirstOrDefaultAsync(a => a.Id == id, ct);
+                              .Where(f => f.Id == id)
+                              .SelectDto()
+                              .FirstOrDefaultAsync(ct);
         if (flight is null)
         {
             logger.LogWarning("Flight with ID {Id} not found", id);
             var error = Error.NotFound("Flight.NotFound", $"Flight with ID {id} not found");
             return TypedResults.Problem(ErrorHandlingHelper.GetProblemDetails(error));
         }
-        return TypedResults.Ok(flight.ToDto());
+        return TypedResults.Ok(flight);
     }
 }
