@@ -102,6 +102,13 @@ public class AircraftTests : BaseFunctionalTest
         var retrievedAircraft = await DeserializeAsync<AircraftDto>(getResponse, TestContext.Current.CancellationToken);
         retrievedAircraft.Should().BeEquivalentTo(aircraft);
 
+        // List flights should return empty list
+        var emptyFlightListUri = new Uri($"aircraft/{aircraft.Id}/flights", UriKind.Relative);
+        var emptyFlightListResponse = await HttpClient.GetAsync(emptyFlightListUri, TestContext.Current.CancellationToken);
+        emptyFlightListResponse.EnsureSuccessStatusCode();
+        var emptyFlightList = await DeserializeAsync<CompletedFlightListDto>(emptyFlightListResponse, TestContext.Current.CancellationToken);
+        emptyFlightList.Should().BeEquivalentTo(new CompletedFlightListDto([], 1, 50, 0, false));
+
         // Create should return conflict when creating aircraft with same tail number
         var conflictError = $"Aircraft with tail number {request.TailNumber} already exists";
         var conflictResponse = await HttpClient.PostAsJsonAsync("aircraft", request, TestContext.Current.CancellationToken);
