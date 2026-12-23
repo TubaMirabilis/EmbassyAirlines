@@ -50,7 +50,7 @@ public class FunctionalTestWebAppFactory : WebApplicationFactory<Program>, IAsyn
         });
         Aircraft1 = Aircraft.Create(Guid.NewGuid(), "C-FJRN", "B78X", createdAt);
         Aircraft2 = Aircraft.Create(Guid.NewGuid(), "C-FJRO", "B78X", createdAt);
-        using var scope = Services.CreateScope();
+        using var scope = Services.CreateAsyncScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         dbContext.Airports.AddRange(IncheonAirport, SchipholAirport);
         dbContext.Aircraft.AddRange(Aircraft1, Aircraft2);

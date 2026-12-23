@@ -32,7 +32,7 @@ public sealed class FlightConcurrencyFunctionalTests : BaseFunctionalTest<Concur
         var persisted = await LoadFlightAsync(flight.Id, TestContext.Current.CancellationToken);
         persisted.EconomyPrice.Amount.Should().Be(competingPricing.EconomyPrice);
         persisted.BusinessPrice.Amount.Should().Be(competingPricing.BusinessPrice);
-        using var scope = Factory.Services.CreateScope();
+        using var scope = Factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var pricingEventContents = await db.Set<OutboxMessage>()
                                            .AsNoTracking()
@@ -51,7 +51,7 @@ public sealed class FlightConcurrencyFunctionalTests : BaseFunctionalTest<Concur
     }
     private async Task AdjustPricingOutOfBandAsync(Guid flightId, AdjustFlightPricingDto pricing, CancellationToken ct)
     {
-        using var scope = Factory.Services.CreateScope();
+        using var scope = Factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var flight = await db.Flights.SingleAsync(f => f.Id == flightId, ct);
         flight.AdjustPricing(new Money(pricing.EconomyPrice), new Money(pricing.BusinessPrice), Clock.GetCurrentInstant());

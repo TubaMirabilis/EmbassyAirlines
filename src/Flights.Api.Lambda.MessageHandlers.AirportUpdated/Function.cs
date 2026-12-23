@@ -77,7 +77,7 @@ public class Function
                 ["SqsMessageId"] = message.MessageId
             });
             _logger.LogInformation("Processing airport update");
-            using var serviceScope = _host.Services.CreateScope();
+            using var serviceScope = _host.Services.CreateAsyncScope();
             var writer = serviceScope.ServiceProvider.GetRequiredService<IAirportProjectionWriter>();
             var snapshot = new AirportSnapshot
             {

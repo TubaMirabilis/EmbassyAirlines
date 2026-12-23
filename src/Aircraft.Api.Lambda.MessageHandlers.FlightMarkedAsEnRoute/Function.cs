@@ -71,7 +71,7 @@ public class Function
                 ["SqsMessageId"] = message.MessageId
             });
             _logger.LogInformation("Processing en-route flight");
-            using var serviceScope = _host.Services.CreateScope();
+            using var serviceScope = _host.Services.CreateAsyncScope();
             var processor = serviceScope.ServiceProvider.GetRequiredService<FlightDepartureNotificationProcessor>();
             var result = await processor.ProcessAsync(flightEvent.Id, flightEvent.AircraftId, flightEvent.ArrivalAirportIcaoCode, flightEvent.OffBlockAt);
             if (_logger.IsEnabled(Microsoft.Extensions.Logging.LogLevel.Information))

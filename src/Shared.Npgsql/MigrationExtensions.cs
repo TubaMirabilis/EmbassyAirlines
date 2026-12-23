@@ -10,7 +10,7 @@ public static class MigrationExtensions
 {
     public static async Task ApplyMigrationsAsync<TDbContext>(this IHost app) where TDbContext : DbContext
     {
-        using var scope = app.Services.CreateScope();
+        using var scope = app.Services.CreateAsyncScope();
         var logger = scope.ServiceProvider.GetRequiredService<ILogger<TDbContext>>();
         await using var dbContext = scope.ServiceProvider.GetRequiredService<TDbContext>();
         var startTime = Stopwatch.GetTimestamp();

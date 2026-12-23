@@ -79,7 +79,7 @@ public class Function
                 Id = aircraftCreatedEvent.AircraftId,
                 TailNumber = aircraftCreatedEvent.TailNumber
             };
-            using var serviceScope = _host.Services.CreateScope();
+            using var serviceScope = _host.Services.CreateAsyncScope();
             var writer = serviceScope.ServiceProvider.GetRequiredService<IAircraftProjectionWriter>();
             await writer.InsertIfAbsentAsync(snapshot, CancellationToken.None);
             _logger.LogInformation("Aircraft creation processing completed");

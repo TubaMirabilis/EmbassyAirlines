@@ -73,7 +73,7 @@ public class Function
                 ["SqsMessageId"] = message.MessageId
             });
             _logger.LogInformation("Processing flight arrival");
-            using var serviceScope = _host.Services.CreateScope();
+            using var serviceScope = _host.Services.CreateAsyncScope();
             var processor = serviceScope.ServiceProvider.GetRequiredService<FlightArrivalNotificationProcessor>();
             var result = await processor.ProcessAsync(flightArrivedEvent);
             if (_logger.IsEnabled(Microsoft.Extensions.Logging.LogLevel.Information))

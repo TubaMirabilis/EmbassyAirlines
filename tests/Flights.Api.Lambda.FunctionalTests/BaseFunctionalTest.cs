@@ -113,7 +113,7 @@ public abstract class BaseFunctionalTest<TFactory> : IClassFixture<TFactory> whe
     protected Task<FlightDto> ScheduleFlightAsync(CancellationToken ct) => ScheduleFlightAsync(CreateValidScheduleRequest(), ct);
     protected async Task<Flight> LoadFlightAsync(Guid flightId, CancellationToken ct)
     {
-        using var scope = Factory.Services.CreateScope();
+        using var scope = Factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         return await db.Flights
                        .AsNoTracking()

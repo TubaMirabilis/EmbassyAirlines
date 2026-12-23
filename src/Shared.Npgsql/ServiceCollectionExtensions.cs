@@ -54,43 +54,29 @@ public static class ServiceCollectionExtensions
         services.TryAddSingleton<InsertOutboxMessagesInterceptor>();
         return services;
     }
-    private static IServiceCollection AddDatabaseConnection<TDbContext>(
-        IServiceCollection services,
-        NpgsqlDataSource dataSource,
-        bool useNodaTime,
-        string schema)
-        where TDbContext : DbContext
+    private static IServiceCollection AddDatabaseConnection<TDbContext>(IServiceCollection services,
+                                                                        NpgsqlDataSource dataSource,
+                                                                        bool useNodaTime,
+                                                                        string schema) where TDbContext : DbContext
     {
         services.AddSingleton(dataSource);
-
-        services.AddDbContext<TDbContext>((sp, options) =>
+        services.AddDbContextFactory<TDbContext>((sp, options) =>
         {
-            options
-                .UseNpgsql(dataSource, npgsql =>
+            options.UseNpgsql(dataSource, npgsql =>
+            {
+                npgsql.MigrationsHistoryTable("__EFMigrationsHistory", schema);
+                if (useNodaTime)
                 {
-                    npgsql.MigrationsHistoryTable(
-                        "__EFMigrationsHistory",
-                        schema);
-
-                    if (useNodaTime)
-                    {
-                        npgsql.UseNodaTime();
-                    }
-
-                    npgsql.UseQuerySplittingBehavior(
-                        QuerySplittingBehavior.SplitQuery);
-                })
-                .UseSnakeCaseNamingConvention();
-
-            var outboxInterceptor =
-                sp.GetService<InsertOutboxMessagesInterceptor>();
-
+                    npgsql.UseNodaTime();
+                }
+                npgsql.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery);
+            }).UseSnakeCaseNamingConvention();
+            var outboxInterceptor = sp.GetService<InsertOutboxMessagesInterceptor>();
             if (outboxInterceptor is not null)
             {
                 options.AddInterceptors(outboxInterceptor);
             }
         });
-
         return services;
     }
     private static string BuildConnectionString(DatabaseConnectionOptions config) => new NpgsqlConnectionStringBuilder
