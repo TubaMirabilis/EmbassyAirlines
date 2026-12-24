@@ -42,9 +42,9 @@ internal sealed class DatabaseBackedDockerLambda : Construct
         });
         var environment = new Dictionary<string, string>(props.Environment)
         {
-            ["OTEL_EXPORTER_OTLP_ENDPOINT"] = "http://localhost:4318",
+            ["OTEL_EXPORTER_OTLP_ENDPOINT"] = "http://127.0.0.1:4318",
             ["OTEL_EXPORTER_OTLP_PROTOCOL"] = "http/protobuf",
-            ["OPENTELEMETRY_COLLECTOR_CONFIG_FILE"] = "/opt/collector-config/config.yaml"
+            ["OPENTELEMETRY_COLLECTOR_CONFIG_URI"] = "/opt/collector-config/config.yaml"
         };
         Function = new DockerImageFunction(this, "Function", new DockerImageFunctionProps
         {

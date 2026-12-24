@@ -84,7 +84,7 @@ public static class ServiceCollectionExtensions
         Database = config.Database,
         Host = config.Host,
         Port = config.Port,
-        SslMode = SslMode.Require,
+        SslMode = SslMode.VerifyFull,
         Username = config.Username
     }.ConnectionString;
 }
