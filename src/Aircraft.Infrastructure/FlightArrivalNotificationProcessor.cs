@@ -12,15 +12,11 @@ public sealed class FlightArrivalNotificationProcessor
 {
     private readonly IDbContextFactory<ApplicationDbContext> _contextFactory;
     private readonly TimeProvider _timeProvider;
-
-    public FlightArrivalNotificationProcessor(
-        IDbContextFactory<ApplicationDbContext> contextFactory,
-        TimeProvider timeProvider)
+    public FlightArrivalNotificationProcessor(IDbContextFactory<ApplicationDbContext> contextFactory, TimeProvider timeProvider)
     {
         _contextFactory = contextFactory;
         _timeProvider = timeProvider;
     }
-
     public Task<FlightArrivalProcessingResult> ProcessAsync(FlightArrivedEvent evnt, CancellationToken cancellationToken = default)
         => AircraftConcurrencyRetry.ExecuteAsync(async ct =>
     {

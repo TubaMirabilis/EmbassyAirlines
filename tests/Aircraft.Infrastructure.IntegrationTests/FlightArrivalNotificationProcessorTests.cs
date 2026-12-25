@@ -2,6 +2,7 @@ using Aircraft.Core.Models;
 using Aircraft.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 using Shared.Contracts;
 
@@ -530,10 +531,7 @@ public sealed class FlightArrivalNotificationProcessorTests
         DateTimeOffset recordedAt,
         CancellationToken cancellationToken)
     {
-        var processor = new FlightDepartureNotificationProcessor(
-            new TestDbContextFactory(_postgres),
-            new FixedTimeProvider(recordedAt));
-
+        var processor = new FlightDepartureNotificationProcessor(new TestDbContextFactory(_postgres), NullLogger<FlightDepartureNotificationProcessor>.Instance, new FixedTimeProvider(recordedAt));
         var result = await processor.ProcessAsync(
             Guid.NewGuid(),
             aircraftId,

@@ -1,4 +1,5 @@
 using Aircraft.Core.Models;
+using Microsoft.Extensions.Logging.Abstractions;
 using Shared.Contracts;
 
 namespace Aircraft.Infrastructure.IntegrationTests;
@@ -129,8 +130,8 @@ public sealed class FlightDepartureNotificationProcessorTests
     private static DateTimeOffset At(int hour, int minute) =>
         new(2026, 10, 16, hour, minute, 0, TimeSpan.Zero);
 
-    private FlightDepartureNotificationProcessor CreateProcessor(DateTimeOffset utcNow) =>
-        new(new TestDbContextFactory(_postgres), new FixedTimeProvider(utcNow));
+    private FlightDepartureNotificationProcessor CreateProcessor(DateTimeOffset utcNow)
+        => new(new TestDbContextFactory(_postgres), NullLogger<FlightDepartureNotificationProcessor>.Instance, new FixedTimeProvider(utcNow));
 
     private async Task ProcessArrival(Guid aircraftId, string destination, DateTimeOffset onBlockAt, DateTimeOffset recordedAt)
     {

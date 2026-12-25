@@ -71,8 +71,14 @@ public class Function
                 ["SqsMessageId"] = message.MessageId
             });
             _logger.LogInformation("Processing delayed en-route flight");
-            using var serviceScope = _host.Services.CreateAsyncScope();
+            await using var serviceScope = _host.Services.CreateAsyncScope();
+            var stopwatch = Stopwatch.StartNew();
             var processor = serviceScope.ServiceProvider.GetRequiredService<FlightDepartureNotificationProcessor>();
+            if (_logger.IsEnabled(Microsoft.Extensions.Logging.LogLevel.Information))
+            {
+                _logger.LogInformation("Processor resolved after {ElapsedMs} ms", stopwatch.Elapsed.TotalMilliseconds);
+            }
+            stopwatch.Stop();
             var result = await processor.ProcessAsync(flightEvent.Id, flightEvent.AircraftId, flightEvent.ArrivalAirportIcaoCode, flightEvent.OffBlockAt);
             if (_logger.IsEnabled(Microsoft.Extensions.Logging.LogLevel.Information))
             {
