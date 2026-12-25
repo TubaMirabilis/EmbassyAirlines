@@ -10,7 +10,9 @@ public sealed class FlightDepartureNotificationProcessor
     private readonly IDbContextFactory<ApplicationDbContext> _contextFactory;
     private readonly ILogger<FlightDepartureNotificationProcessor> _logger;
     private readonly TimeProvider _timeProvider;
-    public FlightDepartureNotificationProcessor(IDbContextFactory<ApplicationDbContext> contextFactory, ILogger<FlightDepartureNotificationProcessor> logger, TimeProvider timeProvider)
+    public FlightDepartureNotificationProcessor(IDbContextFactory<ApplicationDbContext> contextFactory,
+                                                ILogger<FlightDepartureNotificationProcessor> logger,
+                                                TimeProvider timeProvider)
     {
         _contextFactory = contextFactory;
         _logger = logger;

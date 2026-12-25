@@ -518,27 +518,19 @@ public sealed class FlightArrivalNotificationProcessorTests
         Assert.Equal(ArrivalMilestones, flight.Milestones);
         Assert.Equal(createdAt, flight.CreatedAt);
     }
-
-    private FlightArrivalNotificationProcessor CreateProcessor(
-        DateTimeOffset utcNow,
-        params IInterceptor[] interceptors) =>
-        new(new TestDbContextFactory(_postgres, interceptors), new FixedTimeProvider(utcNow));
-
-    private async Task ProcessDeparture(
-        Guid aircraftId,
-        string destination,
-        DateTimeOffset departedAt,
-        DateTimeOffset recordedAt,
-        CancellationToken cancellationToken)
+    private FlightArrivalNotificationProcessor CreateProcessor(DateTimeOffset utcNow, params IInterceptor[] interceptors)
+        => new(new TestDbContextFactory(_postgres, interceptors), NullLogger<FlightArrivalNotificationProcessor>.Instance, new FixedTimeProvider(utcNow));
+    private async Task ProcessDeparture(Guid aircraftId,
+                                        string destination,
+                                        DateTimeOffset departedAt,
+                                        DateTimeOffset recordedAt,
+                                        CancellationToken cancellationToken)
     {
-        var processor = new FlightDepartureNotificationProcessor(new TestDbContextFactory(_postgres), NullLogger<FlightDepartureNotificationProcessor>.Instance, new FixedTimeProvider(recordedAt));
-        var result = await processor.ProcessAsync(
-            Guid.NewGuid(),
-            aircraftId,
-            destination,
-            departedAt,
-            cancellationToken);
-
+        var factory = new TestDbContextFactory(_postgres);
+        var logger = NullLogger<FlightDepartureNotificationProcessor>.Instance;
+        var timeProvider = new FixedTimeProvider(recordedAt);
+        var processor = new FlightDepartureNotificationProcessor(factory, logger, timeProvider);
+        var result = await processor.ProcessAsync(Guid.NewGuid(), aircraftId, destination, departedAt, cancellationToken);
         Assert.Equal(AircraftFlightStatusProcessingResult.Applied, result);
     }
 

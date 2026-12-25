@@ -1,8 +1,10 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.Text;
 using Aircraft.Core.Models;
 using Aircraft.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Shared;
 using Shared.Contracts;
 
@@ -11,17 +13,38 @@ namespace Aircraft.Infrastructure;
 public sealed class FlightArrivalNotificationProcessor
 {
     private readonly IDbContextFactory<ApplicationDbContext> _contextFactory;
+    private readonly ILogger<FlightArrivalNotificationProcessor> _logger;
     private readonly TimeProvider _timeProvider;
-    public FlightArrivalNotificationProcessor(IDbContextFactory<ApplicationDbContext> contextFactory, TimeProvider timeProvider)
+    public FlightArrivalNotificationProcessor(IDbContextFactory<ApplicationDbContext> contextFactory,
+                                              ILogger<FlightArrivalNotificationProcessor> logger,
+                                              TimeProvider timeProvider)
     {
         _contextFactory = contextFactory;
+        _logger = logger;
         _timeProvider = timeProvider;
     }
     public Task<FlightArrivalProcessingResult> ProcessAsync(FlightArrivedEvent evnt, CancellationToken cancellationToken = default)
         => AircraftConcurrencyRetry.ExecuteAsync(async ct =>
     {
+        var stopwatch = Stopwatch.StartNew();
         await using var ctx = await _contextFactory.CreateDbContextAsync(ct);
+        if (_logger.IsEnabled(LogLevel.Information))
+        {
+            _logger.LogInformation("DbContext created after {ElapsedMs} ms", stopwatch.Elapsed.TotalMilliseconds);
+        }
+        stopwatch.Restart();
+        _ = ctx.Model;
+        if (_logger.IsEnabled(LogLevel.Information))
+        {
+            _logger.LogInformation("EF model initialised after {ElapsedMs} ms", stopwatch.Elapsed.TotalMilliseconds);
+        }
+        stopwatch.Restart();
         await using var transaction = await ctx.Database.BeginTransactionAsync(ct);
+        if (_logger.IsEnabled(LogLevel.Information))
+        {
+            _logger.LogInformation("Transaction started after {ElapsedMs} ms", stopwatch.Elapsed.TotalMilliseconds);
+        }
+        stopwatch.Restart();
         var claimed = await ctx.Database.ExecuteSqlInterpolatedAsync(
         $"""
             INSERT INTO aircraft.inbox_messages
@@ -30,6 +53,11 @@ public sealed class FlightArrivalNotificationProcessor
                 ({evnt.Id}, now())
             ON CONFLICT (event_id) DO NOTHING;
         """, ct);
+        if (_logger.IsEnabled(LogLevel.Information))
+        {
+            _logger.LogInformation("Inbox claimed after {ElapsedMs} ms", stopwatch.Elapsed.TotalMilliseconds);
+        }
+        stopwatch.Stop();
         if (claimed == 0)
         {
             return FlightArrivalProcessingResult.Duplicate;

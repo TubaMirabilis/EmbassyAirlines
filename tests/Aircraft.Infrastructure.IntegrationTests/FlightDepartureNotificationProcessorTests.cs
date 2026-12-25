@@ -135,7 +135,10 @@ public sealed class FlightDepartureNotificationProcessorTests
 
     private async Task ProcessArrival(Guid aircraftId, string destination, DateTimeOffset onBlockAt, DateTimeOffset recordedAt)
     {
-        var processor = new FlightArrivalNotificationProcessor(new TestDbContextFactory(_postgres), new FixedTimeProvider(recordedAt));
+        var factory = new TestDbContextFactory(_postgres);
+        var logger = NullLogger<FlightArrivalNotificationProcessor>.Instance;
+        var timeProvider = new FixedTimeProvider(recordedAt);
+        var processor = new FlightArrivalNotificationProcessor(factory, logger, timeProvider);
         var flightArrivedEvent = new FlightArrivedEvent
         {
             Id = Guid.NewGuid(),
