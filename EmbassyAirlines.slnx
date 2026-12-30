@@ -13,6 +13,7 @@
     <Project Path="src/Airports.Infrastructure/Airports.Infrastructure.csproj" />
     <Project Path="src/Airports.Migrations.Lambda/Airports.Migrations.Lambda.csproj" />
     <Project Path="src/Airports.Publisher.Lambda/Airports.Publisher.Lambda.csproj" />
+    <Project Path="src/Engines.Core/Engines.Core.csproj" />
     <Project Path="src/Flights.Api.Lambda.MessageHandlers.AircraftCreated/Flights.Api.Lambda.MessageHandlers.AircraftCreated.csproj" />
     <Project Path="src/Flights.Api.Lambda.MessageHandlers.AirportCreated/Flights.Api.Lambda.MessageHandlers.AirportCreated.csproj" />
     <Project Path="src/Flights.Api.Lambda.MessageHandlers.AirportUpdated/Flights.Api.Lambda.MessageHandlers.AirportUpdated.csproj" />

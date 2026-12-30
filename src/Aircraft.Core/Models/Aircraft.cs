@@ -7,6 +7,7 @@ public sealed class Aircraft : Entity
 {
     private readonly List<CompletedFlight> _completedFlights = [];
     private readonly List<Seat> _seats = [];
+    private readonly List<InstalledEngine> _installedEngines = [];
     private Aircraft(AircraftCreationArgs args)
     {
         Ensure.NotNullOrEmpty(args.TailNumber);
@@ -56,45 +57,49 @@ public sealed class Aircraft : Entity
     public TimeSpan TotalBlockTime => InitialBlockTime + TimeSpan.FromTicks(_completedFlights.Sum(flight => flight.BlockTime.Ticks));
     public IReadOnlyList<CompletedFlight> CompletedFlights => _completedFlights.AsReadOnly();
     public IReadOnlyList<Seat> Seats => _seats.AsReadOnly();
+    public IReadOnlyList<InstalledEngine> InstalledEngines => _installedEngines.AsReadOnly();
     public static Aircraft Create(AircraftCreationArgs args) => new(args);
-    public bool IsStaleFlightMovement(DateTimeOffset movementAt) =>
-        movementAt <= Situation.EffectiveAt;
-
-    public void MarkAsEnRoute(
-        string destination,
-        DateTimeOffset departedAt,
-        DateTimeOffset updatedAt)
+    public bool IsStaleFlightMovement(DateTimeOffset movementAt) => movementAt <= Situation.EffectiveAt;
+    public void MarkAsEnRoute(string destination, DateTimeOffset departedAt, DateTimeOffset updatedAt)
     {
-        var next = AircraftSituation.EnRoute(
-            destination,
-            departedAt);
-
+        var next = AircraftSituation.EnRoute(destination, departedAt);
         ApplySituation(next, updatedAt);
     }
-
-    public void MarkAsParked(
-        string airport,
-        DateTimeOffset arrivedAt,
-        DateTimeOffset updatedAt)
+    public void MarkAsParked(string airport, DateTimeOffset arrivedAt, DateTimeOffset updatedAt)
     {
-        var next = AircraftSituation.Parked(
-            airport,
-            arrivedAt);
-
+        var next = AircraftSituation.Parked(airport, arrivedAt);
         ApplySituation(next, updatedAt);
     }
-
-    private void ApplySituation(
-        AircraftSituation next,
-        DateTimeOffset updatedAt)
+    public void InstallEngine(InstalledEngine engine, DateTimeOffset updatedAt)
+    {
+        if (_installedEngines.Any(e => e.Id == engine.Id))
+        {
+            throw new InvalidOperationException("This engine is already installed on the aircraft.");
+        }
+        if (_installedEngines.Any(e => e.Position == engine.Position))
+        {
+            throw new InvalidOperationException($"An engine is already installed at the {engine.Position} position.");
+        }
+        _installedEngines.Add(engine);
+        UpdatedAt = updatedAt;
+    }
+    public void RemoveEngine(Guid engineId, DateTimeOffset updatedAt)
+    {
+        Ensure.NotEmpty(engineId);
+        var engine = _installedEngines.SingleOrDefault(e => e.Id == engineId);
+        if (engine is null)
+        {
+            throw new InvalidOperationException("This engine is not installed on the aircraft.");
+        }
+        _installedEngines.Remove(engine);
+        UpdatedAt = updatedAt;
+    }
+    private void ApplySituation(AircraftSituation next, DateTimeOffset updatedAt)
     {
         if (!next.IsNewerThan(Situation))
         {
-            throw new InvalidOperationException(
-                "A flight movement can only be applied if it is " +
-                "newer than the aircraft's current situation.");
+            throw new InvalidOperationException("A flight movement can only be applied if it is newer than the aircraft's current situation.");
         }
-
         Situation = next;
         UpdatedAt = updatedAt;
     }

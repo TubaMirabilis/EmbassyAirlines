@@ -33,12 +33,6 @@ public sealed class FlightArrivalNotificationProcessor
             _logger.LogInformation("DbContext created after {ElapsedMs} ms", stopwatch.Elapsed.TotalMilliseconds);
         }
         stopwatch.Restart();
-        _ = ctx.Model;
-        if (_logger.IsEnabled(LogLevel.Information))
-        {
-            _logger.LogInformation("EF model initialised after {ElapsedMs} ms", stopwatch.Elapsed.TotalMilliseconds);
-        }
-        stopwatch.Restart();
         await using var transaction = await ctx.Database.BeginTransactionAsync(ct);
         if (_logger.IsEnabled(LogLevel.Information))
         {
